@@ -18,12 +18,12 @@ class UpdateCheckTest {
         assertEquals("0.100", UpdateCheck.newestVersion(tagsJson))
     }
 
-    @Test fun dailyCheckDueAfterADayOrClockJump() {
-        val day = 24 * 3600 * 1000L
-        assertTrue(UpdateCheck.due(lastMs = null, nowMs = 5 * day))           // never checked
-        assertFalse(UpdateCheck.due(lastMs = 5 * day, nowMs = 6 * day - 1))
-        assertTrue(UpdateCheck.due(lastMs = 5 * day, nowMs = 6 * day))
-        assertTrue(UpdateCheck.due(lastMs = 5 * day, nowMs = 4 * day))       // clock moved back
+    @Test fun checkDueAfterSixHoursOrClockJump() {
+        val h = 3600 * 1000L
+        assertTrue(UpdateCheck.due(lastMs = null, nowMs = 50 * h))           // never checked
+        assertFalse(UpdateCheck.due(lastMs = 50 * h, nowMs = 56 * h - 1))
+        assertTrue(UpdateCheck.due(lastMs = 50 * h, nowMs = 56 * h))
+        assertTrue(UpdateCheck.due(lastMs = 50 * h, nowMs = 40 * h))         // clock moved back
     }
 
     @Test fun noTagsGivesNull() {

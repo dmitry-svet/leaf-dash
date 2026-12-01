@@ -15,6 +15,7 @@ import com.leafdash.trip.TripTracker
 import com.leafdash.update.UpdateCheck
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -332,11 +333,26 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         updateJob = viewModelScope.launch { fetchUpdate() }
     }
 
+    private var updateTimer: Job? = null
+
+    /** App launch: ask GitHub now, then every [UpdateCheck.INTERVAL_MS] while the process lives. Once per VM. */
+    fun startUpdateChecks() {
+        if (updateTimer != null) return
+        checkUpdate()
+        updateTimer = viewModelScope.launch {
+            while (true) {
+                delay(UpdateCheck.INTERVAL_MS)
+                checkUpdateIfDue()
+            }
+        }
+    }
+
     /**
-     * Automatic check (activity start): asks GitHub at most once a day; in
-     * between, re-offers the newest tag seen by the last successful check.
+     * Automatic check (activity start, and every [UpdateCheck.INTERVAL_MS] while
+     * the app runs - it stays open for hours in the car): asks GitHub when due;
+     * in between, re-offers the newest tag seen by the last successful check.
      */
-    fun checkUpdateDaily() {
+    fun checkUpdateIfDue() {
         if (updateJob?.isActive == true) return
         updateJob = viewModelScope.launch {
             val (lastMs, newest) = tripStore.loadUpdateCheck()

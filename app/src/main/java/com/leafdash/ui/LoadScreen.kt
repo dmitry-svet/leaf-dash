@@ -68,7 +68,7 @@ private val OTH get() = AppTheme.pal.oth
  * measured update interval. Swipe left to go back.
  */
 @Composable
-fun LoadScreen(state: DashState, bars: Boolean, onBars: (Boolean) -> Unit, onResetTrip: () -> Unit, onBack: () -> Unit) {
+fun LoadScreen(state: DashState, bars: Boolean, onBars: (Boolean) -> Unit, onResetTrip: () -> Unit, updateVersion: String?, onBack: () -> Unit) {
     val load = Load.of(state.leaf)
     var lastMs by remember { mutableStateOf(0L) }
     var intervalMs by remember { mutableStateOf<Double?>(null) }
@@ -108,6 +108,7 @@ fun LoadScreen(state: DashState, bars: Boolean, onBars: (Boolean) -> Unit, onRes
             // back on the right: the screen opens with a swipe right and closes with a swipe left
             TextButton(onClick = onBack) { Text(t("Back ›", "Назад ›")) }
         }
+        if (updateVersion != null) UpdateNotice(updateVersion)
         TireAlertBanner(state)
         if (!tab) TopPlates(state, onResetTrip, wide = false)
         val e = state.loadEnergy

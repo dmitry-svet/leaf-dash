@@ -70,10 +70,10 @@ unchanged.
   interval. Cells, odometer and other slow values pause until it closes;
   distance keeps integrating speed and SOC stays fresh, so economy is
   unaffected.
-- **Update check**: once a day (checked whenever the app comes to the
-  foreground) the app reads this repo's git tags (public GitHub API, no
+- **Update check**: at app launch, then every 6 h while it runs (and when
+  it comes back to the foreground with 6 h passed) the app reads this repo's git tags (public GitHub API, no
   token) and, when a `vX.Y` tag is above the running version, shows an
-  "Update vX.Y available" line on the dashboard and an Update button in
+  "Update vX.Y available" line on the dashboard and the load screen and an Update button in
   Settings; both open `release/leafdash.apk` at that tag in the browser.
   Between checks the last seen tag is remembered. Settings also has a manual
   "Check for updates" button; a failed request says so instead of "up to date".

@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
         // the activity is recreated when the system night mode flips
         com.leafdash.ui.AppTheme.systemDark = (resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        vm.startUpdateChecks()   // ask GitHub at launch, then every 6 h (no-op on recreate)
         setContent {
             MaterialTheme(colorScheme = com.leafdash.ui.AppTheme.scheme) {
                 Surface { App(vm) }
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        vm.checkUpdateDaily()   // the process lives long (BT session), so not only at launch
+        vm.checkUpdateIfDue()   // back from background: the launch check and the 6 h timer may be stale
     }
 
     @Composable
@@ -192,7 +193,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { vm.setFastLoad(false) }
             }
             val bars by vm.loadBars.collectAsState()
-            com.leafdash.ui.LoadScreen(state = state, bars = bars, onBars = vm::setLoadBars, onResetTrip = vm::resetTrip, onBack = { showLoad = false })
+            com.leafdash.ui.LoadScreen(state = state, bars = bars, onBars = vm::setLoadBars, onResetTrip = vm::resetTrip, updateVersion = vm.update.collectAsState().value.newer, onBack = { showLoad = false })
             return
         }
 

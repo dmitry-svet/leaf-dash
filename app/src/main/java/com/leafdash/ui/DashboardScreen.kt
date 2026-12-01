@@ -121,16 +121,7 @@ fun DashboardScreen(
         if (state.connecting && state.connectMsg != null) {
             Text(state.connectMsg, style = MaterialTheme.typography.bodyMedium)
         }
-        if (updateVersion != null) {
-            val ctx = LocalContext.current
-            Text(
-                t("Update v", "Оновлення v") + updateVersion + t(" available · tap to download", " доступне · тисни, щоб завантажити"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { openUrl(ctx, UpdateCheck.apkUrl(updateVersion)) },
-            )
-        }
+        if (updateVersion != null) UpdateNotice(updateVersion)
         TireAlertBanner(state)
         // live tiles + energy economy: side by side in landscape, stacked in
         // portrait
@@ -527,4 +518,17 @@ private fun GaugeButton(onClick: () -> Unit) {
         drawLine(c, center, center + androidx.compose.ui.geometry.Offset((r * 0.8f * Math.cos(a)).toFloat(), (r * 0.8f * Math.sin(a)).toFloat()), strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         drawCircle(c, w * 0.9f, center)
     }
+}
+
+/** "Update vX.Y available" line; tap downloads the APK (dashboard and load screen). */
+@Composable
+internal fun UpdateNotice(version: String) {
+    val ctx = LocalContext.current
+    Text(
+        t("Update v", "Оновлення v") + version + t(" available · tap to download", " доступне · тисни, щоб завантажити"),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.clickable { openUrl(ctx, UpdateCheck.apkUrl(version)) },
+    )
 }
