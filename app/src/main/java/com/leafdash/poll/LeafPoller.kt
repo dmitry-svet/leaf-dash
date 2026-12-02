@@ -27,6 +27,8 @@ class LeafPoller(
     private val stallTimeoutMs: Long = 30_000,
     /** Diagnostic CSV logger (one line per active cycle). */
     private val logLine: (String) -> Unit = {},
+    /** Speed->distance scale calibrated in earlier sessions (see [speedGain]). */
+    seedGain: Double = 1.0,
 ) {
     private val elm = Elm327(transport)
 
@@ -45,8 +47,12 @@ class LeafPoller(
         private set
     private var odoAnchorKm: Double? = null
     private var sessionDist = 0.0            // raw speed-integrated distance since anchor
+    private var scaledDist = 0.0             // same, each increment x the gain of its time
     private var lastSpeedMs = 0L
-    private var speedGain = 1.0              // speed->distance scale, calibrated over long spans
+    private var lastOdoReadMs = 0L           // previous odometer reading (tick timing)
+    /** Speed->distance scale, calibrated from odometer ticks over long spans. */
+    @Volatile var speedGain = seedGain.coerceIn(MIN_GAIN, MAX_GAIN)
+        private set
     private var calibOdo: Double? = null     // odo km at first tick (calibration start)
     private var calibSess = 0.0              // raw sessionDist at first tick
     private var lastTickOdo = 0.0
@@ -182,9 +188,7 @@ class LeafPoller(
 
                 // speed 0x284 -> smooth distance between coarse odometer ticks
                 val sf = elm.readBroadcast(speedBroadcastId)
-                val speed = sf?.let {
-                    (((it.u(4) shl 8) or it.u(5)) / 100.0).takeIf { s -> s in 0.0..300.0 }
-                }
+                val speed = decodeSpeed(sf)
                 leaf = leaf.copy(speedKmh = speed)
                 updateDistance(median, speed, System.currentTimeMillis())
                 status.add("odo: ${odoDisplayKm?.let { "%.0f km".format(it) } ?: "no data"}")
@@ -266,8 +270,8 @@ class LeafPoller(
     /**
      * Load screen cycle: pack A/V (LBC 2101), speed and the VCM power DIDs
      * only, no sleep - about a second per sample instead of ~5. A/C / heater
-     * estimates and 12V every 5th cycle. Distance keeps integrating speed;
-     * SOC, cells and odometer wait until the screen closes.
+     * estimates and 12V every 5th cycle. Distance keeps integrating speed and
+     * 2101 still carries SOC; cells and odometer wait until the screen closes.
      */
     private fun fastLoadCycle(captured: MutableMap<String, String>, status: MutableList<String>) {
         val text = elm.queryRaw("2101")
@@ -275,7 +279,7 @@ class LeafPoller(
         leaf = GroupDecoder.apply(leaf, IsoTp.reassemble(text))
         if (!running) return
         val sf = elm.readBroadcast(speedBroadcastId)
-        val speed = sf?.let { (((it.u(4) shl 8) or it.u(5)) / 100.0).takeIf { s -> s in 0.0..300.0 } }
+        val speed = decodeSpeed(sf)
         leaf = leaf.copy(speedKmh = speed)
         updateDistance(null, speed, System.currentTimeMillis())
         val slow = cycle % 5 == 0
@@ -348,15 +352,21 @@ class LeafPoller(
     /**
      * Fold one odometer reading + speed sample into the smooth session distance.
      *
-     * Distance is the speed integral (smooth), scaled by a [speedGain] that is
-     * self-calibrated from odometer tick-to-tick spans (speedometers read a few
-     * percent optimistic). The truncated odometer is NOT used as a hard bound —
+     * Distance is the speed integral (smooth), each increment scaled by the
+     * [speedGain] of its time. The gain is self-calibrated from odometer
+     * tick-to-tick spans (0x284 reads ~3.6% under the odometer on this car)
+     * and never applied backwards, so a recalibration cannot step the
+     * distance. A tick first seen after a gap in odometer reads (load screen
+     * fast mode) has unknown timing and is not used for calibration.
+     * The truncated odometer is NOT used as a hard bound —
      * doing so froze the estimate for most of each mile then jumped at the tick,
      * because the anchor lands mid-mile. Corrupt/backwards odometer reads are
      * dropped unless they persist ([ODO_REJECT_LIMIT] in a row = a real jump,
      * re-anchor). A unit toggle re-anchors too.
      */
     internal fun updateDistance(reading: Double?, speedKmh: Double?, nowMs: Long) {
+        val promptRead = reading != null && lastOdoReadMs > 0 && nowMs - lastOdoReadMs <= MAX_TICK_LATE_MS
+        if (reading != null) lastOdoReadMs = nowMs
         if (reading != null) {
             val cur = odometerRaw
             if (cur == null || (reading - cur) in 0.0..MAX_ODO_STEP) {
@@ -379,31 +389,36 @@ class LeafPoller(
         if (speedKmh != null) {
             if (lastSpeedMs > 0) {
                 val dtH = (nowMs - lastSpeedMs) / 3_600_000.0
-                if (dtH in 0.0..0.1) sessionDist += speedKmh * dtH
+                if (dtH in 0.0..0.1) {
+                    sessionDist += speedKmh * dtH
+                    scaledDist += speedKmh * dtH * speedGain
+                }
             }
             lastSpeedMs = nowMs
         }
         if (odoKmConv != null) {
             if (odoAnchorKm == null) {
-                odoAnchorKm = odoKmConv; sessionDist = 0.0
-                speedGain = SEED_GAIN; calibOdo = null; calibSess = 0.0; lastTickOdo = odoKmConv
+                odoAnchorKm = odoKmConv; sessionDist = 0.0; scaledDist = 0.0
+                calibOdo = null; calibSess = 0.0; lastTickOdo = odoKmConv
             }
             // recalibrate gain only when the odometer ticks (stable between ticks);
             // measure from the first tick so the mid-mile anchor offset is excluded
             if (odoKmConv > lastTickOdo + 1e-6) {
                 val c0 = calibOdo
-                if (c0 == null) { calibOdo = odoKmConv; calibSess = sessionDist }
+                if (!promptRead) {
+                    // tick happened somewhere in an odometer read gap
+                } else if (c0 == null) { calibOdo = odoKmConv; calibSess = sessionDist }
                 else {
                     // only calibrate over a long span: the odometer is integer km/mi
                     // and the anchor lands mid-tick, so short spans overstate it
                     val rawSpan = sessionDist - calibSess
                     if (rawSpan > CALIB_MIN_KM) {
-                        speedGain = ((odoKmConv - c0) / rawSpan).coerceIn(0.85, 1.15)
+                        speedGain = ((odoKmConv - c0) / rawSpan).coerceIn(MIN_GAIN, MAX_GAIN)
                     }
                 }
                 lastTickOdo = odoKmConv
             }
-            distanceKm = odoAnchorKm!! + sessionDist * speedGain
+            distanceKm = odoAnchorKm!! + scaledDist
         }
     }
 
@@ -414,9 +429,15 @@ class LeafPoller(
         bf?.let { captured["bcm $bcmBroadcastId"] = it.data.joinToString("") { b -> "%02X".format(b) } }
     }
 
+    /** Speed km/h from broadcast 0x284: (B4<<8 | B5) / 100. Short frame = corrupt read. */
+    internal fun decodeSpeed(f: CanFrame?): Double? {
+        if (f == null || f.id != 0x284 || f.data.size < 6) return null
+        return (((f.u(4) shl 8) or f.u(5)) / 100.0).takeIf { it in 0.0..300.0 }
+    }
+
     /** Decode odometer km from broadcast 0x5C5: (B1<<16 | B2<<8 | B3). */
-    private fun decodeOdometer(f: CanFrame?): Double? {
-        if (f == null) return null
+    internal fun decodeOdometer(f: CanFrame?): Double? {
+        if (f == null || f.id != 0x5C5 || f.data.size < 4) return null
         val km = (f.u(1) shl 16) or (f.u(2) shl 8) or f.u(3)
         return km.toDouble().takeIf { it in 1.0..2_000_000.0 }
     }
@@ -447,10 +468,12 @@ class LeafPoller(
         // is seconds; even 250 km/h moves it by ~1)
         const val MAX_ODO_STEP = 10.0
         const val ODO_REJECT_LIMIT = 3  // this many in a row = counter really moved
-        const val SEED_GAIN = 1.0       // trust raw speed integral (matched car trip in logs)
-        const val CALIB_MIN_KM = 16.0
+        const val CALIB_MIN_KM = 16.0   // calibrate gain only past this raw distance
+        const val MIN_GAIN = 0.85
+        const val MAX_GAIN = 1.15
+        const val MAX_TICK_LATE_MS = 15_000L  // odometer read gap beyond this = tick timing unknown
         const val BROADCAST_TIMEOUT_MS = 1500L
         const val VIN_DID = -1          // vcmFails key for the VIN request
-        const val METER_KEY = -2        // vcmFails key for the meter odometer   // calibrate gain only past this raw distance
+        const val METER_KEY = -2        // vcmFails key for the meter odometer
     }
 }

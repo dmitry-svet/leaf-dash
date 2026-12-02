@@ -155,6 +155,13 @@ class TripStore(private val context: Context) {
         }
     }
 
+    /** Speed->distance gain calibrated from odometer ticks (LeafPoller.speedGain). */
+    suspend fun loadSpeedGain(): Double = context.tripDataStore.data.first()[SPEED_GAIN] ?: 1.0
+
+    suspend fun saveSpeedGain(gain: Double) {
+        context.tripDataStore.edit { it[SPEED_GAIN] = gain }
+    }
+
     suspend fun loadLastDevice(): String? = context.tripDataStore.data.first()[LAST_DEVICE]
 
     suspend fun saveLastDevice(address: String) {
@@ -200,6 +207,7 @@ class TripStore(private val context: Context) {
         val STREAM_ENABLED = booleanPreferencesKey("stream_enabled")
         val RESERVE_KWH = doublePreferencesKey("reserve_kwh")
         val TIRE_MIN_BAR = doublePreferencesKey("tire_min_bar")
+        val SPEED_GAIN = doublePreferencesKey("speed_gain")
         val DATA_LOG_ENABLED = booleanPreferencesKey("data_log_enabled")
         val LAST_DEVICE = stringPreferencesKey("last_device")
         val LANG_UK = booleanPreferencesKey("lang_uk")

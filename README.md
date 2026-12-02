@@ -85,7 +85,10 @@ unchanged.
   that window's own measured efficiency (clamped 5–60 kWh/100), applied to
   the remaining energy minus the "Unusable capacity" setting (default 0 kWh;
   on degraded packs weak cells cut power well above 0% SOC). The "Usable"
-  tile shows that same reduced energy.
+  tile shows that same reduced energy. Remaining energy = Ah left x the
+  mean pack voltage over the rest of the discharge (V = 354.5 + 0.397 x SOC,
+  fitted to this car's parked log samples at 31-97% SOC; ~374 V mean from
+  full, ~358 V from 20%), consistent with the voltage-scaled window energy.
 - **Cell health tile** (next to SOC/Battery, same height): weakest cell voltage over
   min-max cell spread, from LBC group 2102; red when min < 3.15 V (turtle
   imminent) or spread > 200 mV.
@@ -93,9 +96,13 @@ unchanged.
   does not go negative. Regen while moving counts. A parked SOC rise (jitter,
   recovery after load) is repaid by later parked drain before that drain
   counts, up to 0.05 kWh, so SOC noise is not summed as consumption.
-- **Distance**: smooth km = speed integral bounded to the coarse 0x5C5
-  odometer within its integer-km truncation window (never leads/lags by
-  more than 1 km). Corrupt/backwards odometer reads are rejected.
+- **Distance**: smooth km = 0x284 speed integral anchored on the coarse
+  0x5C5 odometer, each increment scaled by a gain calibrated from odometer
+  tick-to-tick spans of 16+ km (0x284 reads ~3.6% under the odometer on this
+  car). The gain is saved and seeds the next session, so short trips use it
+  too; it is never applied backwards. Ticks first seen after a gap in
+  odometer reads (load screen fast mode) are not used for calibration.
+  Corrupt/backwards odometer reads and short 0x284/0x5C5 frames are rejected.
 - **Robust sessions**: auto-reconnect every 10 s; a watchdog kills a hung
   link (frozen dongle, car turned off) after 30 s so reconnect can take over.
 - **Demo mode**: runs the whole app with synthetic data — no car needed.

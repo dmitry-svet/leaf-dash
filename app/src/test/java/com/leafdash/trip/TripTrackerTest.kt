@@ -94,6 +94,32 @@ class TripTrackerTest {
         assertEquals(1.0 - ParkedEnergy.MAX_DEBT_KWH, t.trip.kwh, 1e-9)
     }
 
+    @Test fun emaIsDistanceWeightedNotClipped() {
+        // stop-and-go: hard acceleration and regen samples far outside any
+        // per-sample clip must still average to the true consumption
+        val t = TripTracker()
+        var kwh = 20.0; var km = 0.0
+        t.onSample(kwh, km, null, DRIVE)
+        repeat(1200) { i ->
+            val (speed, kw) = when (i % 6) { 0 -> 30.0 to 40.0; 1 -> 30.0 to -20.0; else -> 50.0 to 6.0 }
+            km += speed * 5 / 3600.0; kwh -= kw * 5 / 3600.0
+            if (i == 600) kwh += 10.0             // over MAX_KWH_STEP: skipped
+            t.onSample(kwh, km, null, speed)
+        }
+        assertEquals(t.lifetime.kwhPer100!!, t.avgKwhPer100, 1.0)
+    }
+
+    @Test fun distanceBeforeFirstEnergyReadingNotCounted() {
+        // after a reconnect SOC arrives a few cycles after the odometer
+        val t = TripTracker()
+        t.onSample(null, 1000.0, null, DRIVE)
+        t.onSample(null, 1000.2, null, DRIVE)
+        t.onSample(20.0, 1000.4, null, DRIVE)
+        t.onSample(19.9, 1001.0, null, DRIVE)
+        assertEquals(0.6, t.trip.km, 1e-9)
+        assertEquals(0.1, t.trip.kwh, 1e-9)
+    }
+
     @Test fun idleDrainDoesNotSkewEma() {
         val t = TripTracker()
         val ema = t.avgKwhPer100

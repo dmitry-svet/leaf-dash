@@ -136,7 +136,9 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
             if (dKm in 0.0..MAX_JUMP) {          // sane, connected movement
                 prevOdo = cumKm
                 badOdoStreak = 0
-                for (w in windows) w.km += dKm
+                // distance counts only together with an energy delta: after a
+                // reconnect SOC arrives a few cycles after the odometer
+                if (pKwh != null && kwh != null) for (w in windows) w.km += dKm
                 val moving = speedKmh != null && speedKmh >= ParkedEnergy.MOVE_SPEED
                 if (pKwh != null && kwh != null) {
                     val dKwh = (pKwh - kwh) * ParkedEnergy.voltScale(packVolts)
@@ -146,7 +148,10 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
                         val counted = parked.count(dKwh, moving)
                         for (w in windows) w.kwh += counted
                         if (moving && dKm >= 0.005) {
-                            val instEff = (dKwh / dKm * 100.0).coerceIn(-20.0, 60.0)
+                            // not clipped per sample: f ~ dKm / EMA_LEN_KM, so this is
+                            // a distance-weighted mean and clipping acceleration/regen
+                            // samples biased it (read ~18% low in stop-and-go)
+                            val instEff = dKwh / dKm * 100.0
                             val f = 1.0 - exp(-dKm / EMA_LEN_KM)
                             avgKwhPer100 = (avgKwhPer100 + f * (instEff - avgKwhPer100)).coerceIn(5.0, 60.0)
                         }

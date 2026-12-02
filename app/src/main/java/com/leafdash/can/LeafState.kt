@@ -58,12 +58,18 @@ data class LeafState(
         get() = if (packVolts != null && packAmps != null) packVolts * packAmps / 1000.0 else null
 
     /**
-     * Usable energy remaining, kWh = SOC × capacity × NOMINAL voltage. Uses a
-     * fixed nominal voltage (not live pack V) so it tracks SOC cleanly — live V
-     * sags under load and would inject phantom consumption into economy.
+     * Energy remaining for display and range, kWh = Ah left x the mean pack
+     * voltage over the rest of the discharge. Pack V falls with SOC
+     * ([REST_V0] + [REST_V_PER_SOC] x SOC, fitted to parked samples of this
+     * car's logs, 31-97% SOC), so the mean from here to empty is V0 + k x SOC/2:
+     * ~374 V from full, ~358 V from 20%. Matches the economy windows, whose
+     * deltas are scaled by live pack V; a fixed 360 V read ~4% low when full.
+     * Not the live V itself: that sags under load.
      */
     val kwhRemaining: Double?
-        get() = kwhFromSoc ?: gids?.let { it * GID_WH / 1000.0 }
+        get() = if (socPercent != null && ahCapacity != null)
+            socPercent / 100.0 * ahCapacity * (REST_V0 + REST_V_PER_SOC * socPercent / 2) / 1000.0
+        else gids?.let { it * GID_WH / 1000.0 }
 
     /**
      * SOC-based kWh only, for energy accounting (economy windows, trip log).
@@ -86,5 +92,9 @@ data class LeafState(
 
         /** Nominal AZE0 pack voltage for stable energy estimation. */
         const val NOMINAL_V = 360.0
+
+        /** Resting pack voltage vs SOC %: V = REST_V0 + REST_V_PER_SOC x SOC. */
+        const val REST_V0 = 354.5
+        const val REST_V_PER_SOC = 0.397
     }
 }

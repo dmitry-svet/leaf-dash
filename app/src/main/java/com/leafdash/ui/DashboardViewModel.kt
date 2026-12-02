@@ -41,6 +41,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private var lastLeaf = com.leafdash.can.LeafState()   // retained across reconnects
 
     @Volatile private var unitsMiles = false
+    private var speedGain = 1.0     // odometer-calibrated speed scale, carried across sessions
 
     /** Whether to auto-reconnect (disabled by a manual disconnect). */
     @Volatile var autoReconnect = true
@@ -109,6 +110,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             unitsMiles = tripStore.loadUnitsMiles()
+            speedGain = tripStore.loadSpeedGain()
             _state.value = _state.value.copy(odoMiles = unitsMiles)
             _lastDevice.value = tripStore.loadLastDevice()
             _logEnabled.value = tripStore.loadLogEnabled()
@@ -204,7 +206,8 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             }
             tracker = t
             val session = ++sessionNo
-            val p = LeafPoller(transport, active = active, logLine = ::logLine)
+            // demo data has no real odometer: never seed from or save its gain
+            val p = LeafPoller(transport, active = active, logLine = ::logLine, seedGain = if (active) speedGain else 1.0)
             p.setUnitsMiles(unitsMiles)
             p.fastLoad = fastLoad
             p.watchLights = AppTheme.auto == AutoMode.LIGHTS
@@ -215,6 +218,10 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                 p.state.collect { ps ->
                     if (ps.connected) lastActiveMs = System.currentTimeMillis()
                     ps.leaf.headlightsOn?.let { AppTheme.headlights = it }
+                    if (active && p.speedGain != speedGain) {
+                        speedGain = p.speedGain
+                        tripStore.saveSpeedGain(speedGain)
+                    }
                     // one load sample per fresh poll cycle (status updates repeat the cycle)
                     if (ps.connected && ps.cycle != lastPowerCycle) {
                         lastPowerCycle = ps.cycle

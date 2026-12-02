@@ -89,9 +89,10 @@ object GroupDecoder {
         val soh = if (ah > 0) ah / NEW_CAR_AH * 100.0 else null
         val packV = ((u(20) shl 8) or u(21)) / 100.0
         return s.copy(
-            hx = hx.takeIf { it in 0.0..200.0 },
+            hx = hx.takeIf { it in 0.0..200.0 } ?: s.hx,
             socPercent = soc.takeIf { it in 0.0..100.0 } ?: s.socPercent,
-            ahCapacity = ah.takeIf { it in 0.0..100.0 },
+            // 0 = corrupt read: would zero the SOC-based kWh for one sample
+            ahCapacity = ah.takeIf { it > 0.0 && it <= 100.0 } ?: s.ahCapacity,
             // Ah/66 estimate only until group 2161 supplies the LBC's own SOH
             sohPercent = s.sohPercent ?: soh?.takeIf { it in 0.0..150.0 },
             packVolts = packV.takeIf { it in 100.0..500.0 } ?: s.packVolts,

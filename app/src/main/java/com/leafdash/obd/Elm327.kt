@@ -23,7 +23,7 @@ class Elm327(private val transport: Transport) {
     private fun nextByte(): Int {
         if (bufPos >= bufLen) {
             val n = transport.read(buf)
-            if (n < 0) return -1
+            if (n <= 0) return -1
             bufLen = n
             bufPos = 0
         }

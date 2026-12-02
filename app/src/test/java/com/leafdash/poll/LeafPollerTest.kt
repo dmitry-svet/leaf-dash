@@ -22,6 +22,55 @@ class LeafPollerTest {
         assertEquals(1006.0, p.distanceKm!!, 1e-6)
     }
 
+    /** 5 s cycles at [trueKmh]; the speed frame reads [speedFactor] x true, odometer = floor(true km). */
+    private fun drive(p: LeafPoller, km: Double, speedFactor: Double, startKm: Double = 1000.4, withOdo: (Int) -> Boolean = { true }): Double {
+        var t = 1_000L
+        var trueKm = startKm
+        var minStep = 0.0
+        var prev: Double? = null
+        var i = 0
+        while (trueKm < startKm + km) {
+            p.updateDistance(if (withOdo(i)) Math.floor(trueKm) else null, 60.0 * speedFactor, t)
+            p.distanceKm?.let { d -> prev?.let { minStep = minOf(minStep, d - it) }; prev = d }
+            t += 5_000; trueKm += 60.0 * 5 / 3600.0; i++
+        }
+        return minStep
+    }
+
+    @Test fun gainCalibratesFromOdometerTicksWithoutSteppingDistance() {
+        val p = poller()
+        val minStep = drive(p, 60.0, speedFactor = 1.04)
+        assertEquals(1 / 1.04, p.speedGain, 0.005)
+        assertEquals(0.0, minStep, 1e-9)               // distance never goes backwards
+    }
+
+    @Test fun seededGainAppliesFromTheFirstKm() {
+        val p = LeafPoller(MockTransport(emptyMap()), seedGain = 1.036)
+        var t = 1_000L
+        p.updateDistance(1000.0, 60.0, t)
+        t += 60_000
+        p.updateDistance(1000.0, 60.0, t)              // 1 km raw
+        assertEquals(1001.036, p.distanceKm!!, 1e-6)
+    }
+
+    @Test fun lateTickAfterOdometerGapDoesNotCalibrate() {
+        // load screen fast mode: no odometer reads for minutes, so the tick
+        // seen afterwards has unknown timing and must not set the gain
+        val p = poller()
+        drive(p, 60.0, speedFactor = 1.0) { i -> i < 30 || i % 200 == 0 }
+        assertEquals(1.0, p.speedGain, 1e-9)
+    }
+
+    @Test fun shortFramesAreNotDecodedAsZero() {
+        fun f(id: Int, vararg b: Int) = com.leafdash.can.CanFrame(id, ByteArray(b.size) { b[it].toByte() })
+        val p = poller()
+        assertEquals(50.0, p.decodeSpeed(f(0x284, 0, 0, 0, 0, 0x13, 0x88))!!, 1e-9)
+        assertEquals(null, p.decodeSpeed(f(0x284, 0, 0, 0, 0)))
+        assertEquals(null, p.decodeSpeed(f(0x285, 0, 0, 0, 0, 0x13, 0x88)))
+        assertEquals(1000.0, p.decodeOdometer(f(0x5C5, 0, 0, 0x03, 0xE8))!!, 1e-9)
+        assertEquals(null, p.decodeOdometer(f(0x5C5, 0, 0x01)))
+    }
+
     @Test fun odoTickDoesNotJumpDistance() {
         val p = poller()
         var t = 1_000L

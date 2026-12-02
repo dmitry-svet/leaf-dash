@@ -14,6 +14,16 @@ class LeafStateTest {
 
     @Test fun kwhRemainingFallsBackToGidsForDisplayOnly() {
         assertEquals(11.625, LeafState(gids = 150).kwhRemaining!!, 1e-9)
-        assertEquals(12.96, LeafState(socPercent = 80.0, ahCapacity = 45.0, gids = 150).kwhRemaining!!, 1e-9)
+        assertEquals(11.625, LeafState(socPercent = 80.0, gids = 150).kwhRemaining!!, 1e-9)
+    }
+
+    @Test fun kwhRemainingUsesMeanVoltageOfTheRestOfTheDischarge() {
+        // Ah left x mean pack V from here to empty (V = 354.5 + 0.397 x SOC)
+        val full = LeafState(socPercent = 100.0, ahCapacity = 45.0)
+        assertEquals(45.0 * (354.5 + 0.397 * 50) / 1000, full.kwhRemaining!!, 1e-9)
+        val low = LeafState(socPercent = 20.0, ahCapacity = 45.0)
+        assertEquals(9.0 * (354.5 + 0.397 * 10) / 1000, low.kwhRemaining!!, 1e-9)
+        // accounting value stays at the nominal 360 V
+        assertEquals(16.2, full.kwhFromSoc!!, 1e-9)
     }
 }
