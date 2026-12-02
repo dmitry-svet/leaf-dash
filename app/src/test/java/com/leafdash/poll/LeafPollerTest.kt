@@ -18,7 +18,7 @@ class LeafPollerTest {
         p.updateDistance(1000.0, 90.0, t)  // anchor
         t += 240_000                       // 4 min at 90 km/h = 6 km raw integral
         p.updateDistance(1000.0, 90.0, t)
-        // 1000 + 6.0 * SEED_GAIN(1.0); smooth, not clamped to the odometer
+        // 1000 + 6.0 * gain 1.0 (unseeded); smooth, not clamped to the odometer
         assertEquals(1006.0, p.distanceKm!!, 1e-6)
     }
 

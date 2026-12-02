@@ -46,8 +46,12 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. adb:
 - All economy windows accumulate per-sample deltas of **app-connected
   distance only**; each session rebaselines (`TripTracker.onSessionStart`),
   so off-app driving and reconnect odometer jumps are never counted.
-- Distance = speed integral clamped to the 0x5C5 odometer's integer-km
-  truncation bounds `[odoDelta-1, odoDelta+1]` (`LeafPoller.updateDistance`).
+- Distance = odometer anchor + speed integral, each increment x
+  `LeafPoller.speedGain` (`updateDistance`; not clamped to the odometer).
+  The gain is calibrated from odometer tick spans >= 16 km (~1.036 on this
+  car: 0x284 under-reads), persisted by `TripStore` and seeded into the
+  next poller; never applied retroactively (steps the distance backwards).
+  Ticks seen after an odometer read gap > 15 s (fast mode) don't calibrate.
   Odometer readings that go backwards or jump implausibly are corrupt BT
   reads: rejected, re-anchor only after 3 in a row. Unit (km/mi) toggle
   re-anchors.
@@ -60,6 +64,12 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. adb:
   display, which reads ~1 kWh lower on this car; mixing the two in a delta
   sum added a phantom kWh per reconnect (trips with negative energy,
   v0.80-0.86).
+- `LeafState.kwhRemaining` (display, range) = Ah left x mean pack V of the
+  rest of the discharge (`REST_V0 + REST_V_PER_SOC x SOC / 2`, fitted to
+  `logs/` parked samples, 31-97% SOC); `kwhFromSoc` (accounting) stays at
+  nominal 360 V and is scaled per delta by live V.
+- `TripTracker` counts distance only for samples that also have an energy
+  delta; the EMA efficiency is not clipped per sample (distance-weighted).
 - Energy (`ParkedEnergy`, shared by economy windows and trip log): moving =
   net drain incl. regen; stationary = drain net of earlier parked rises
   (idle heater/AC counts, charging never goes negative; the rise "debt" is
