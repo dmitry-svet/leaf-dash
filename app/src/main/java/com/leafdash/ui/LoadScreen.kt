@@ -148,9 +148,9 @@ fun LoadScreen(state: DashState, bars: Boolean, onBars: (Boolean) -> Unit, onRes
         }
         val l = state.leaf
         Text(
-            t("Battery ", "Батарея ") + fmt(load.batteryKw, 1) + t(" kW · ", " кВт · ") + fmt(l.packAmps, 1) + t(" A · ", " А · ") +
-                fmt(l.packVolts, 1) + t(" V · 12V ", " В · 12V ") + fmt(l.aux12V, 1) + t(" V", " В") +
-                t(" · trip ", " · за поїздку ") + fmt(e.batteryKwh, 2) + t(" kWh", " кВт·г"),
+            t("Battery, trip ", "Батарея за поїздку ") + fmt(e.batteryKwh, 2) + t(" kWh · ", " кВт·г · ") +
+                fmt(load.batteryKw, 1) + t(" kW · ", " кВт · ") + fmt(l.packAmps, 1) + t(" A · ", " А · ") +
+                fmt(l.packVolts, 1) + t(" V · 12V ", " В · 12V ") + fmt(l.aux12V, 1) + t(" V", " В"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

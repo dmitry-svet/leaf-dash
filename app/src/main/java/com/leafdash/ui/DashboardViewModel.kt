@@ -224,7 +224,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                         loadHistory.add(now, load)
                     }
                     ps.odometerKm?.let { km ->     // already km + smoothed by poller
-                        t.onSample(ps.leaf.kwhFromSoc, km, ps.leaf.socPercent, ps.leaf.speedKmh)
+                        t.onSample(ps.leaf.kwhFromSoc, km, ps.leaf.socPercent, ps.leaf.speedKmh, ps.leaf.packVolts)
                         if (++samples % 20 == 0) tripStore.save(t.snapshot())
                         logTripSample(ps, km, session)
                     }

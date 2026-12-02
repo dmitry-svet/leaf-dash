@@ -54,7 +54,8 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. adb:
 - `TripTracker` mirrors that: a single out-of-range odo delta keeps the
   baseline (transient corruption); 2 in a row rebaselines without counting.
 - Energy deltas (economy windows, trip log) come from `LeafState.kwhFromSoc`
-  (SOC x Ah x 360 V) only. `kwhRemaining` falls back to gids x 77.5 for
+  (SOC x Ah x 360 V) only; `TripTracker.onSample` scales each delta by
+  live pack V / 360 (range 250-410 V, else nominal). `kwhRemaining` falls back to gids x 77.5 for
   display, which reads ~1 kWh lower on this car; mixing the two in a delta
   sum added a phantom kWh per reconnect (trips with negative energy,
   v0.80-0.86).

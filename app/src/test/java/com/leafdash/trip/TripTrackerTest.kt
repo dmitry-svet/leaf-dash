@@ -18,6 +18,15 @@ class TripTrackerTest {
         }
     }
 
+    @Test fun socEnergyScaledByPackVoltage() {
+        val t = TripTracker()
+        t.onSample(20.0, 1000.0, null, DRIVE, 384.0)
+        t.onSample(19.0, 1005.0, null, DRIVE, 384.0)  // 1 kWh at nominal 360 V
+        assertEquals(384.0 / 360.0, t.trip.kwh, 1e-9)
+        t.onSample(18.0, 1010.0, null, DRIVE, 999.0)  // implausible voltage: nominal
+        assertEquals(384.0 / 360.0 + 1.0, t.trip.kwh, 1e-9)
+    }
+
     @Test fun offAppGapNotCounted() {
         val t = TripTracker()
         t.onSample(20.0, 1000.0, null, DRIVE)

@@ -117,8 +117,14 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
         )
     }
 
-    /** [kwh] must come from one estimator only (SOC-based, `LeafState.kwhFromSoc`). */
-    fun onSample(kwh: Double?, cumKm: Double, soc: Double?, speedKmh: Double? = null) {
+    /**
+     * [kwh] must come from one estimator only (SOC-based, `LeafState.kwhFromSoc`,
+     * which uses the nominal 360 V). Each delta is scaled by the live pack
+     * voltage [packVolts] / 360, so energy matches pack V x A (a full pack at
+     * ~390 V gives ~8% more per % SOC than nominal). Missing or implausible
+     * voltage keeps the nominal value.
+     */
+    fun onSample(kwh: Double?, cumKm: Double, soc: Double?, speedKmh: Double? = null, packVolts: Double? = null) {
         val pOdo = prevOdo
         val pKwh = prevKwh
         if (pOdo == null) {
@@ -131,8 +137,10 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
                 for (w in windows) w.km += dKm
                 val moving = speedKmh != null && speedKmh >= MOVE_SPEED
                 if (pKwh != null && kwh != null) {
-                    val dKwh = pKwh - kwh
-                    if (abs(dKwh) < MAX_KWH_STEP) {
+                    val vScale = packVolts?.takeIf { it in MIN_PACK_V..MAX_PACK_V }
+                        ?.let { it / com.leafdash.can.LeafState.NOMINAL_V } ?: 1.0
+                    val dKwh = (pKwh - kwh) * vScale
+                    if (abs(pKwh - kwh) < MAX_KWH_STEP) {
                         // moving: net drain incl. regen. Stationary: only positive
                         // drain (heater/AC is real spend); a rise while parked is
                         // charging, not negative consumption
@@ -182,6 +190,8 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
     )
 
     private companion object {
+        const val MIN_PACK_V = 250.0    // plausible pack voltage for SOC energy scaling
+        const val MAX_PACK_V = 410.0
         const val MAX_KWH_STEP = 3.0    // kWh/sample beyond this = corrupt, skip
         // off-app gaps are excluded by the per-session rebaseline (prevOdo reset),
         // so this only guards corrupt single reads - allow within-session catch-up

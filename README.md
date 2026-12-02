@@ -61,7 +61,7 @@ unchanged.
   motor bar / in the motor dial's bottom gap (title inside the dial, to keep
   the card short): hottest battery sensor (LBC group 4, else 0x5C0) with a
   thermometer, colored <=0 C blue, <25 green, <38 yellow, >=38 red. The
-  status line at the bottom adds the trip's net pack energy (V x A
+  status line at the bottom starts with the trip's net pack energy (V x A
   integrated per sample, regen negative, reset with the trip) as a check on
   the component cards and the SOC-based trip kWh. While the screen is
   open the poller runs a fast cycle (LBC `2101` for pack A/V + SOC, speed,
@@ -249,7 +249,9 @@ logged). Gids `0x5B3` is broadcast only while the car is in READY/driving
 (zero while parked, which is when LeafSpy shows 0 too). Gids only feed the
 display fallback for kWh remaining: economy and trip energy use the
 SOC-based kWh alone, because the two estimates differ by ~1 kWh and a
-delta sum that switches between them drifts.
+delta sum that switches between them drifts. Each SOC-based delta (SOC x Ah x
+360 V nominal) is scaled by the live pack voltage / 360, so window energy
+matches pack V x A (a near-full pack at ~385 V gives ~7% more per % SOC).
 
 Active ISO-TP polling of the LBC (`GroupDecoder`, request `0x79B` / reply
 `0x7BB`, groups `2101`–`2106`, verified against a real AZE0): kWh remaining,
