@@ -301,6 +301,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                 hx = leaf.hx,
                 batTempC = leaf.batteryTempsC.takeIf { it.isNotEmpty() }?.average(),
                 extTempC = leaf.ambientTempC,
+                speedKmh = leaf.speedKmh,
             ),
         )
         if (finished != null) {

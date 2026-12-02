@@ -54,13 +54,18 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. adb:
 - `TripTracker` mirrors that: a single out-of-range odo delta keeps the
   baseline (transient corruption); 2 in a row rebaselines without counting.
 - Energy deltas (economy windows, trip log) come from `LeafState.kwhFromSoc`
-  (SOC x Ah x 360 V) only; `TripTracker.onSample` scales each delta by
-  live pack V / 360 (range 250-410 V, else nominal). `kwhRemaining` falls back to gids x 77.5 for
+  (SOC x Ah x 360 V) only; `TripTracker.onSample` and `TripLogger.onSample`
+  scale each delta by live pack V / 360 (`ParkedEnergy.voltScale`, range
+  250-410 V, else nominal). `kwhRemaining` falls back to gids x 77.5 for
   display, which reads ~1 kWh lower on this car; mixing the two in a delta
   sum added a phantom kWh per reconnect (trips with negative energy,
   v0.80-0.86).
-- Energy: moving = net drain incl. regen; stationary = positive drain only
-  (idle heater/AC counts, charging never goes negative). EMA efficiency
+- Energy (`ParkedEnergy`, shared by economy windows and trip log): moving =
+  net drain incl. regen; stationary = drain net of earlier parked rises
+  (idle heater/AC counts, charging never goes negative; the rise "debt" is
+  capped at 0.05 kWh so SOC jitter is not rectified into phantom drain).
+  `TripLogger` also drops per-sample distance deltas outside 0..200 km
+  (unit toggle / odometer re-anchor inside a session). EMA efficiency
   (`avgKwhPer100`) is fed only by moving samples, clamped 5–60.
 - ELM327 reads block forever (BT sockets have no timeout, odometer broadcast
   stops when car is off) — `LeafPoller` runs a watchdog thread that calls

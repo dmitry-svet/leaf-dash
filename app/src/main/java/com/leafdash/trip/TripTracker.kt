@@ -44,8 +44,8 @@ data class TripSnapshot(
  * Every window sums per-sample distance and energy increments while the app is
  * connected — driving with the app disconnected (and the odometer jump seen on
  * reconnect) is never counted, because each session rebaselines and only sane
- * per-sample deltas are added. Energy is counted only while actually moving
- * (speed >= MOVE_SPEED), so charging/idle while parked doesn't affect it.
+ * per-sample deltas are added. Energy: net while moving; parked, drain counts
+ * and rises (charging, SOC jitter) do not go negative - see [ParkedEnergy].
  *
  *  - lastCharge : reset when a charge is detected (SOC climbs >=5% above low)
  *  - carOn      : reset at the start of each session
@@ -64,6 +64,7 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
     private var prevKwh: Double? = null
     private var badOdoStreak = 0
     private var chargeMinSoc: Double? = snapshot.chargeMinSoc
+    private val parked = ParkedEnergy()
 
     /** Energy per load component since the last trip reset. */
     var loadEnergy: LoadEnergy = snapshot.loadEnergy
@@ -88,6 +89,7 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
         prevOdo = null
         prevKwh = null
         prevPowerMs = null
+        parked.reset()
     }
 
     fun resetTrip() {
@@ -135,22 +137,18 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
                 prevOdo = cumKm
                 badOdoStreak = 0
                 for (w in windows) w.km += dKm
-                val moving = speedKmh != null && speedKmh >= MOVE_SPEED
+                val moving = speedKmh != null && speedKmh >= ParkedEnergy.MOVE_SPEED
                 if (pKwh != null && kwh != null) {
-                    val vScale = packVolts?.takeIf { it in MIN_PACK_V..MAX_PACK_V }
-                        ?.let { it / com.leafdash.can.LeafState.NOMINAL_V } ?: 1.0
-                    val dKwh = (pKwh - kwh) * vScale
+                    val dKwh = (pKwh - kwh) * ParkedEnergy.voltScale(packVolts)
                     if (abs(pKwh - kwh) < MAX_KWH_STEP) {
-                        // moving: net drain incl. regen. Stationary: only positive
-                        // drain (heater/AC is real spend); a rise while parked is
-                        // charging, not negative consumption
-                        if (moving || dKwh > 0) {
-                            for (w in windows) w.kwh += dKwh
-                            if (moving && dKm >= 0.005) {
-                                val instEff = (dKwh / dKm * 100.0).coerceIn(-20.0, 60.0)
-                                val f = 1.0 - exp(-dKm / EMA_LEN_KM)
-                                avgKwhPer100 = (avgKwhPer100 + f * (instEff - avgKwhPer100)).coerceIn(5.0, 60.0)
-                            }
+                        // moving: net drain incl. regen. Parked: drain net of
+                        // earlier rises (see ParkedEnergy)
+                        val counted = parked.count(dKwh, moving)
+                        for (w in windows) w.kwh += counted
+                        if (moving && dKm >= 0.005) {
+                            val instEff = (dKwh / dKm * 100.0).coerceIn(-20.0, 60.0)
+                            val f = 1.0 - exp(-dKm / EMA_LEN_KM)
+                            avgKwhPer100 = (avgKwhPer100 + f * (instEff - avgKwhPer100)).coerceIn(5.0, 60.0)
                         }
                     }
                 }
@@ -190,14 +188,11 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
     )
 
     private companion object {
-        const val MIN_PACK_V = 250.0    // plausible pack voltage for SOC energy scaling
-        const val MAX_PACK_V = 410.0
         const val MAX_KWH_STEP = 3.0    // kWh/sample beyond this = corrupt, skip
         // off-app gaps are excluded by the per-session rebaseline (prevOdo reset),
         // so this only guards corrupt single reads - allow within-session catch-up
         const val MAX_JUMP = 200.0      // km/sample beyond this = corrupt, skip
         const val BAD_ODO_LIMIT = 2     // consecutive bad deltas before rebaseline
-        const val MOVE_SPEED = 1.0      // km/h; below this = stationary, skip energy
         const val CHARGE_SOC_RISE = 5.0 // % SOC rise above trough = charged
         const val EMA_LEN_KM = 8.0      // smoothing length for lifetime efficiency
         const val MAX_POWER_GAP_MS = 30_000L  // longer between load samples = stalled link

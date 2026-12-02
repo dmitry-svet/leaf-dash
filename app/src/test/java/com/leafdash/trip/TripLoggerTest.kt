@@ -11,11 +11,46 @@ class TripLoggerTest {
     private fun s(
         t: Long, dist: Double, kwh: Double, soc: Double = 90.0,
         cellMin: Double? = 3.9, cellMax: Double? = 3.92, session: Int = 1,
+        packV: Double = 360.0, speed: Double? = 50.0,
     ) = TripSample(
         tMs = t, session = session, odoKm = 1000.0 + dist, distKm = dist, kwh = kwh, soc = soc,
-        packV = 380.0, cellMinV = cellMin, cellMaxV = cellMax, ah = 43.9,
-        soh = 66.5, hx = 49.7, batTempC = 25.0, extTempC = 19.0,
+        packV = packV, cellMinV = cellMin, cellMaxV = cellMax, ah = 43.9,
+        soh = 66.5, hx = 49.7, batTempC = 25.0, extTempC = 19.0, speedKmh = speed,
     )
+
+    @Test fun energyScaledByPackVoltageLikeEconomyWindows() {
+        val l = TripLogger()
+        l.onSample(s(0, 0.0, 14.0, packV = 390.0))
+        l.onSample(s(MIN, 1.0, 13.0, packV = 390.0))        // 1 kWh at nominal 360 V
+        assertEquals(1000.0 * 390.0 / 360.0, l.current!!.energyWh, 0.05)
+    }
+
+    @Test fun distanceJumpWithinSessionNotCounted() {
+        // unit toggle km -> mi re-anchors the smooth distance inside one session
+        val l = TripLogger()
+        l.onSample(s(0, 80_000.0, 14.0))
+        l.onSample(s(MIN, 80_001.0, 13.8))
+        l.onSample(s(2 * MIN, 128_748.0, 13.6))
+        l.onSample(s(3 * MIN, 128_749.0, 13.4))
+        assertEquals(2.0, l.current!!.distKm, 1e-9)
+        assertEquals(600.0, l.current!!.energyWh, 1e-6)
+    }
+
+    @Test fun chargingWhileParkedDoesNotSubtractEnergy() {
+        val l = TripLogger()
+        l.onSample(s(0, 0.0, 14.0))
+        l.onSample(s(MIN, 1.0, 13.0))
+        l.onSample(s(2 * MIN, 1.0, 18.0, speed = 0.0))      // plugged in, app still connected
+        assertEquals(1000.0, l.current!!.energyWh, 1e-6)
+    }
+
+    @Test fun regenWhileMovingReducesEnergy() {
+        val l = TripLogger()
+        l.onSample(s(0, 0.0, 14.0))
+        l.onSample(s(MIN, 1.0, 13.0))
+        l.onSample(s(2 * MIN, 2.0, 13.2))
+        assertEquals(800.0, l.current!!.energyWh, 1e-6)
+    }
 
     @Test fun samplesWithinGapFormOneTrip() {
         val l = TripLogger()

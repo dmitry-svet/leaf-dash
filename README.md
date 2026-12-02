@@ -90,7 +90,9 @@ unchanged.
   min-max cell spread, from LBC group 2102; red when min < 3.15 V (turtle
   imminent) or spread > 200 mV.
   Stationary drain (heater/AC) counts as consumption; charging while parked
-  does not go negative. Regen while moving counts.
+  does not go negative. Regen while moving counts. A parked SOC rise (jitter,
+  recovery after load) is repaid by later parked drain before that drain
+  counts, up to 0.05 kWh, so SOC noise is not summed as consumption.
 - **Distance**: smooth km = speed integral bounded to the coarse 0x5C5
   odometer within its integer-km truncation window (never leads/lags by
   more than 1 km). Corrupt/backwards odometer reads are rejected.
@@ -100,7 +102,8 @@ unchanged.
 - **Trip log** (Settings -> Trip log): one row per drive, car on to car off
   (30 min without data ends a trip; BT dropouts stay inside it). Columns:
   date/time, start odo, duration, distance, energy Wh (net battery drain,
-  idle included), Wh/km, start/end SOC and kWh, Ah, SOH, Hx, start/end pack
+  idle included, same rule and pack-voltage scaling as the economy windows;
+  charging while parked is not subtracted), Wh/km, start/end SOC and kWh, Ah, SOH, Hx, start/end pack
   V, lowest cell V and widest cell spread during the drive, temps. Distance
   and energy are summed per sample within each BT session (like the economy
   windows): a reconnect re-anchors distance on the integer-mile odometer, and
@@ -250,8 +253,8 @@ logged). Gids `0x5B3` is broadcast only while the car is in READY/driving
 display fallback for kWh remaining: economy and trip energy use the
 SOC-based kWh alone, because the two estimates differ by ~1 kWh and a
 delta sum that switches between them drifts. Each SOC-based delta (SOC x Ah x
-360 V nominal) is scaled by the live pack voltage / 360, so window energy
-matches pack V x A (a near-full pack at ~385 V gives ~7% more per % SOC).
+360 V nominal) is scaled by the live pack voltage / 360, so window and
+trip log energy match pack V x A (a near-full pack at ~385 V gives ~7% more per % SOC).
 
 Active ISO-TP polling of the LBC (`GroupDecoder`, request `0x79B` / reply
 `0x7BB`, groups `2101`–`2106`, verified against a real AZE0): kWh remaining,

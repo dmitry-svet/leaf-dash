@@ -71,6 +71,29 @@ class TripTrackerTest {
         assertEquals(1.0, t.trip.kwh, 1e-9)
     }
 
+    @Test fun parkedSocJitterNotCountedAsDrain() {
+        val t = TripTracker()
+        t.onSample(20.0, 1000.0, null, STOP)
+        repeat(100) { i -> t.onSample(if (i % 2 == 0) 20.005 else 20.0, 1000.0, null, STOP) }
+        assertEquals(0.0, t.trip.kwh, 1e-9)
+    }
+
+    @Test fun parkedRiseIsRepaidBeforeDrainCounts() {
+        val t = TripTracker()
+        t.onSample(20.0, 1000.0, null, STOP)
+        t.onSample(20.02, 1000.0, null, STOP)     // SOC recovers after load
+        t.onSample(19.92, 1000.0, null, STOP)     // 0.1 kWh heater drain, 0.02 of it repays the rise
+        assertEquals(0.08, t.trip.kwh, 1e-9)
+    }
+
+    @Test fun idleDrainAfterChargeCountsPastSmallDebt() {
+        val t = TripTracker()
+        t.onSample(20.0, 1000.0, null, STOP)
+        t.onSample(22.0, 1000.0, null, STOP)      // charging: debt capped, not 2 kWh
+        t.onSample(21.0, 1000.0, null, STOP)      // 1 kWh heater drain
+        assertEquals(1.0 - ParkedEnergy.MAX_DEBT_KWH, t.trip.kwh, 1e-9)
+    }
+
     @Test fun idleDrainDoesNotSkewEma() {
         val t = TripTracker()
         val ema = t.avgKwhPer100

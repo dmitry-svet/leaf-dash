@@ -26,6 +26,8 @@ data class TripSample(
     val hx: Double?,
     val batTempC: Double?,
     val extTempC: Double?,
+    /** Car speed; below 1 km/h or unknown = parked (see [ParkedEnergy]). */
+    val speedKmh: Double?,
 )
 
 /**
@@ -38,8 +40,9 @@ data class TripRecord(
     val startOdoKm: Double?,
     /** App-connected distance, summed per sample within each session. */
     val distKm: Double,
-    /** Net battery energy used, summed like [distKm] (idle and climate
-     *  included, regen subtracted). */
+    /** Net battery energy used, summed like [distKm] with the economy
+     *  windows' rule: SOC deltas scaled by live pack V / 360, idle and
+     *  climate included, regen subtracted, charging while parked ignored. */
     val energyWh: Double,
     val startKwh: Double,
     val endKwh: Double,
@@ -151,6 +154,7 @@ class TripLogger(
     // previous sample, for per-sample deltas; not persisted (a restart is a new
     // session anyway, so the first sample after it only rebaselines)
     private var prev: TripSample? = null
+    private val parked = ParkedEnergy()
 
     /** Folds a sample in; returns the trip it just finished, if any. */
     fun onSample(s: TripSample): TripRecord? {
@@ -166,8 +170,13 @@ class TripLogger(
         // driving while the link was down is excluded from distance and energy
         // alike so Wh/km stays honest - same rule as the economy windows
         val same = p != null && p.session == s.session
-        val dKm = if (same) (s.distKm - p!!.distKm).coerceAtLeast(0.0) else 0.0
-        val dWh = if (same) (p!!.kwh - s.kwh) * 1000.0 else 0.0
+        if (!same) parked.reset()
+        // a delta outside 0..MAX_JUMP_KM is a re-anchor inside the session
+        // (unit toggle, odometer jump), not driving
+        val dKm = if (same) (s.distKm - p!!.distKm).takeIf { it in 0.0..MAX_JUMP_KM } ?: 0.0 else 0.0
+        val moving = s.speedKmh != null && s.speedKmh >= ParkedEnergy.MOVE_SPEED
+        val dWh = if (same)
+            parked.count((p!!.kwh - s.kwh) * ParkedEnergy.voltScale(s.packV), moving) * 1000.0 else 0.0
         val spread = spreadMv(s)
         current = cur.copy(
             endMs = s.tMs,
@@ -214,5 +223,6 @@ class TripLogger(
         /** No samples for this long = the car was off (matches the "since car on" window). */
         const val GAP_MS = 30 * 60 * 1000L
         const val MIN_TRIP_KM = 0.1
+        const val MAX_JUMP_KM = 200.0   // km/sample beyond this = re-anchor (as TripTracker)
     }
 }
