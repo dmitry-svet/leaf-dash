@@ -178,13 +178,7 @@ class LeafPoller(
             // Read several frames and take the median to reject corrupt BT reads.
             // Raw count may be km or mi depending on the car; unit applied downstream.
             if (running) {
-                val frames = elm.readBroadcastN(odoBroadcastId, 3)
-                frames.lastOrNull()?.let {
-                    captured["odo $odoBroadcastId"] = "%03X".format(it.id) +
-                        it.data.joinToString("") { b -> "%02X".format(b) }
-                }
-                val readings = frames.mapNotNull { decodeOdometer(it) }.sorted()
-                val median = if (readings.isEmpty()) null else readings[readings.size / 2]
+                val median = readOdometer(captured)
 
                 // speed 0x284 -> smooth distance between coarse odometer ticks
                 val sf = elm.readBroadcast(speedBroadcastId)
@@ -278,10 +272,13 @@ class LeafPoller(
         captured["2101"] = text
         leaf = GroupDecoder.apply(leaf, IsoTp.reassemble(text))
         if (!running) return
+        // odometer: needed to anchor the session distance (no anchor = no
+        // distance or SOC energy for the economy windows), then every 5th cycle
+        val odo = if (fastOdoDue(cycle) && running) readOdometer(captured) else null
         val sf = elm.readBroadcast(speedBroadcastId)
         val speed = decodeSpeed(sf)
         leaf = leaf.copy(speedKmh = speed)
-        updateDistance(null, speed, System.currentTimeMillis())
+        updateDistance(odo, speed, System.currentTimeMillis())
         val slow = cycle % 5 == 0
         if (slow && running) {
             elm.queryRaw("ATRV").trim().removeSuffix("V").toDoubleOrNull()?.let { v ->
@@ -364,6 +361,20 @@ class LeafPoller(
      * dropped unless they persist ([ODO_REJECT_LIMIT] in a row = a real jump,
      * re-anchor). A unit toggle re-anchors too.
      */
+    /** Fast mode reads the odometer every cycle until the session is anchored, then every 5th. */
+    internal fun fastOdoDue(cycle: Int): Boolean = odometerRaw == null || cycle % 5 == 0
+
+    /** Median of 3 frames of broadcast 0x5C5 (rejects corrupt BT reads), or null. */
+    private fun readOdometer(captured: MutableMap<String, String>): Double? {
+        val frames = elm.readBroadcastN(odoBroadcastId, 3)
+        frames.lastOrNull()?.let {
+            captured["odo $odoBroadcastId"] = "%03X".format(it.id) +
+                it.data.joinToString("") { b -> "%02X".format(b) }
+        }
+        val readings = frames.mapNotNull { decodeOdometer(it) }.sorted()
+        return if (readings.isEmpty()) null else readings[readings.size / 2]
+    }
+
     internal fun updateDistance(reading: Double?, speedKmh: Double?, nowMs: Long) {
         val promptRead = reading != null && lastOdoReadMs > 0 && nowMs - lastOdoReadMs <= MAX_TICK_LATE_MS
         if (reading != null) lastOdoReadMs = nowMs

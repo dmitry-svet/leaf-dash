@@ -12,6 +12,15 @@ class LeafPollerTest {
 
     private fun poller() = LeafPoller(MockTransport(emptyMap()))
 
+    @Test fun fastModeReadsOdometerUntilAnchoredThenEveryFifthCycle() {
+        val p = poller()
+        assertTrue(p.fastOdoDue(1))        // no anchor yet: every cycle
+        assertTrue(p.fastOdoDue(3))
+        p.updateDistance(1000.0, 0.0, 1_000L)
+        assertFalse(p.fastOdoDue(3))
+        assertTrue(p.fastOdoDue(5))
+    }
+
     @Test fun distanceIsSpeedIntegralScaledByGain() {
         val p = poller()
         var t = 1_000L
