@@ -64,8 +64,9 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. adb:
   display, which reads ~1 kWh lower on this car; mixing the two in a delta
   sum added a phantom kWh per reconnect (trips with negative energy,
   v0.80-0.86).
-- `LeafState.kwhRemaining` (display, range) = Ah left x mean pack V of the
-  rest of the discharge (`REST_V0 + REST_V_PER_SOC x SOC / 2`, fitted to
+- `LeafState.kwhRemaining` (display, range) = gids x 77.5 Wh when gids are
+  in (LeafSpy way; user's choice: SOC-based read ~1.1-1.8 kWh above what the
+  car releases), else Ah left x mean pack V of the rest of the discharge (`REST_V0 + REST_V_PER_SOC x SOC / 2`, fitted to
   `logs/` parked samples, 31-97% SOC); `kwhFromSoc` (accounting) stays at
   nominal 360 V and is scaled per delta by live V.
 - `TripTracker` counts distance only for samples that also have an energy

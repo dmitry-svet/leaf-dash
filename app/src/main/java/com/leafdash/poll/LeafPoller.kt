@@ -206,12 +206,7 @@ class LeafPoller(
                 // keep trying at a slower rate instead of giving up
                 if (cycle % 5 == 0) {
                     readTires()
-                    if (gidsMisses < 3 || cycle % 20 == 0) {
-                        val g = elm.readBroadcastTimed(gidsBroadcastId, BROADCAST_TIMEOUT_MS)
-                        captured["gids $gidsBroadcastId"] = g?.data?.joinToString("") { "%02X".format(it) } ?: "(none)"
-                        val gids = g?.let { CanDecoder.gids5b3(it) }
-                        if (gids == null) gidsMisses++ else { gidsMisses = 0; leaf = leaf.copy(gids = gids) }
-                    }
+                    readGids(captured)
                 }
                 status.add("tires: ${leaf.tiresPsi.joinToString("/") { it?.let { p -> "%.1f".format(p) } ?: "-" }.ifEmpty { "no data" }}")
                 status.add("gids: ${leaf.gids ?: "no data"}")
@@ -252,7 +247,7 @@ class LeafPoller(
     /**
      * Load screen cycle: pack A/V (LBC 2101), speed and the VCM power DIDs
      * only, no sleep - about a second per sample instead of ~5. A/C / heater
-     * estimates, 12V, battery temps (2104) and ambient every 5th cycle, tires
+     * estimates, 12V, battery temps (2104), ambient and gids every 5th cycle, tires
      * every 25th; odometer until anchored, then every 5th. Distance keeps
      * integrating speed and 2101 still carries SOC; cells wait until the
      * screen closes.
@@ -286,6 +281,7 @@ class LeafPoller(
         // started on this screen had none of them (tire alert, ambient for the
         // climate split fallback; battery temp above)
         if (slow && running) readAmbient(captured)
+        if (slow && running) readGids(captured)     // remaining kWh / range
         if (cycle % 25 == 0 && running) readTires()
         elm.useEcu("797", "79A")
         queryVcm(captured, if (slow) VcmDecoder.LOAD_FAST + VcmDecoder.LOAD_SLOW else VcmDecoder.LOAD_FAST)
@@ -374,6 +370,19 @@ class LeafPoller(
             val c = b7 * 0.5 - 40.0
             if (c in -50.0..90.0) leaf = leaf.copy(ambientTempC = c)
         }
+    }
+
+    /**
+     * Gids 0x5B3 (call every 5th cycle): comes and goes on this car (LeafSpy
+     * sees it only sometimes, often after a reconnect), so after 3 misses
+     * keep trying at a slower rate (every 20th cycle) instead of giving up.
+     */
+    private fun readGids(captured: MutableMap<String, String>) {
+        if (gidsMisses >= 3 && cycle % 20 != 0) return
+        val g = elm.readBroadcastTimed(gidsBroadcastId, BROADCAST_TIMEOUT_MS)
+        captured["gids $gidsBroadcastId"] = g?.data?.joinToString("") { "%02X".format(it) } ?: "(none)"
+        val gids = g?.let { CanDecoder.gids5b3(it) }
+        if (gids == null) gidsMisses++ else { gidsMisses = 0; leaf = leaf.copy(gids = gids) }
     }
 
     /** TPMS broadcast 0x385 (may not exist on every car: timed read). */

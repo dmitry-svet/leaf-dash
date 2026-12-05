@@ -12,12 +12,13 @@ class LeafStateTest {
         assertEquals(12.96, LeafState(socPercent = 80.0, ahCapacity = 45.0).kwhFromSoc!!, 1e-9)
     }
 
-    @Test fun kwhRemainingFallsBackToGidsForDisplayOnly() {
+    @Test fun kwhRemainingIsGidsLikeLeafSpy() {
         assertEquals(11.625, LeafState(gids = 150).kwhRemaining!!, 1e-9)
-        assertEquals(11.625, LeafState(socPercent = 80.0, gids = 150).kwhRemaining!!, 1e-9)
+        // gids win over the SOC estimate (~1-2 kWh higher: energy the car won't release)
+        assertEquals(1.0075, LeafState(socPercent = 15.5, ahCapacity = 43.0, gids = 13).kwhRemaining!!, 1e-9)
     }
 
-    @Test fun kwhRemainingUsesMeanVoltageOfTheRestOfTheDischarge() {
+    @Test fun kwhRemainingWithoutGidsUsesMeanVoltageOfTheRestOfTheDischarge() {
         // Ah left x mean pack V from here to empty (V = 354.5 + 0.397 x SOC)
         val full = LeafState(socPercent = 100.0, ahCapacity = 45.0)
         assertEquals(45.0 * (354.5 + 0.397 * 50) / 1000, full.kwhRemaining!!, 1e-9)

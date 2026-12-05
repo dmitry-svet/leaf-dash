@@ -66,7 +66,7 @@ unchanged.
   the component cards and the SOC-based trip kWh. While the screen is
   open the poller runs a fast cycle (LBC `2101` for pack A/V + SOC, speed,
   VCM `1146`/`1151`/`1152`/`1255`; A/C / heater estimates, 12V, battery
-  temps `2104` and ambient `0x510` every 5th cycle, tires `0x385` every
+  temps `2104`, ambient `0x510` and gids `0x5B3` every 5th cycle, tires `0x385` every
   25th; no pause) - the header shows the measured update interval. The
   odometer `0x5C5` is read every cycle until the session distance is
   anchored (a session started on this screen), then every 5th cycle;
@@ -87,10 +87,12 @@ unchanged.
   that window's own measured efficiency (clamped 5–60 kWh/100), applied to
   the remaining energy minus the "Unusable capacity" setting (default 0 kWh;
   on degraded packs weak cells cut power well above 0% SOC). The "Usable"
-  tile shows that same reduced energy. Remaining energy = Ah left x the
-  mean pack voltage over the rest of the discharge (V = 354.5 + 0.397 x SOC,
-  fitted to this car's parked log samples at 31-97% SOC; ~374 V mean from
-  full, ~358 V from 20%), consistent with the voltage-scaled window energy.
+  tile shows that same reduced energy. Remaining energy = gids x 77.5 Wh
+  when the car sends gids (READY only), like LeafSpy: what the car will
+  release (on this car ~1.1 kWh below the SOC estimate at 50-90% SOC,
+  ~1.8 kWh at 15%). Without gids: Ah left x the mean pack voltage over the
+  rest of the discharge (V = 354.5 + 0.397 x SOC, fitted to this car's
+  parked log samples at 31-97% SOC; ~374 V mean from full, ~358 V from 20%).
 - **Cell health tile** (next to SOC/Battery, same height): weakest cell voltage over
   min-max cell spread, from LBC group 2102; red when min < 3.15 V (turtle
   imminent) or spread > 200 mV.
@@ -258,8 +260,9 @@ the LBC's own figure, which group 1 no longer overwrites; polled every cycle unt
 pack current (signed / 1024 A, raw sign flipped so + = discharge); `2106` =
 balancing shunts (nibble per byte, OVMS order, unverified: raw reply
 logged). Gids `0x5B3` is broadcast only while the car is in READY/driving
-(zero while parked, which is when LeafSpy shows 0 too). Gids only feed the
-display fallback for kWh remaining: economy and trip energy use the
+(zero while parked, which is when LeafSpy shows 0 too); read every 5th
+cycle, the load screen included. Gids feed only the displayed kWh
+remaining and range: economy and trip energy use the
 SOC-based kWh alone, because the two estimates differ by ~1 kWh and a
 delta sum that switches between them drifts. Each SOC-based delta (SOC x Ah x
 360 V nominal) is scaled by the live pack voltage / 360, so window and
