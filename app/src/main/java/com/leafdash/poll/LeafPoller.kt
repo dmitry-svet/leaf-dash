@@ -188,17 +188,7 @@ class LeafPoller(
                 status.add("odo: ${odoDisplayKm?.let { "%.0f km".format(it) } ?: "no data"}")
                 status.add("spd: ${speed?.let { "%.0f km/h".format(it) } ?: "no data"}")
 
-                // ambient/outside temp: broadcast 0x510 byte7, C = b7*0.5 - 40
-                val af = elm.readBroadcast(ambientBroadcastId)
-                af?.let {
-                    captured["ext $ambientBroadcastId"] =
-                        it.data.joinToString("") { b -> "%02X".format(b) }
-                    val b7 = it.u(7)
-                    if (b7 != 0xFF) {
-                        val c = b7 * 0.5 - 40.0
-                        if (c in -50.0..90.0) leaf = leaf.copy(ambientTempC = c)
-                    }
-                }
+                readAmbient(captured)
                 status.add("ext: ${leaf.ambientTempC?.let { "%.0f C".format(it) } ?: "no data"}")
 
                 // 12V battery: the ELM327 measures OBD pin 16 directly (ATRV)
@@ -215,9 +205,7 @@ class LeafPoller(
                 // it only sometimes, often after a reconnect), so after 3 misses
                 // keep trying at a slower rate instead of giving up
                 if (cycle % 5 == 0) {
-                    elm.readBroadcastTimed(tireBroadcastId, BROADCAST_TIMEOUT_MS)?.let {
-                        leaf = leaf.copy(tiresPsi = CanDecoder.tires(it))
-                    }
+                    readTires()
                     if (gidsMisses < 3 || cycle % 20 == 0) {
                         val g = elm.readBroadcastTimed(gidsBroadcastId, BROADCAST_TIMEOUT_MS)
                         captured["gids $gidsBroadcastId"] = g?.data?.joinToString("") { "%02X".format(it) } ?: "(none)"
@@ -264,13 +252,21 @@ class LeafPoller(
     /**
      * Load screen cycle: pack A/V (LBC 2101), speed and the VCM power DIDs
      * only, no sleep - about a second per sample instead of ~5. A/C / heater
-     * estimates and 12V every 5th cycle. Distance keeps integrating speed and
-     * 2101 still carries SOC; cells and odometer wait until the screen closes.
+     * estimates, 12V, battery temps (2104) and ambient every 5th cycle, tires
+     * every 25th; odometer until anchored, then every 5th. Distance keeps
+     * integrating speed and 2101 still carries SOC; cells wait until the
+     * screen closes.
      */
     private fun fastLoadCycle(captured: MutableMap<String, String>, status: MutableList<String>) {
         val text = elm.queryRaw("2101")
         captured["2101"] = text
         leaf = GroupDecoder.apply(leaf, IsoTp.reassemble(text))
+        // battery temps (LBC, same addressing as 2101: before the broadcast reads)
+        if (cycle % 5 == 0 && running) {
+            val t = elm.queryRaw("2104")
+            captured["2104"] = t
+            leaf = GroupDecoder.apply(leaf, IsoTp.reassemble(t))
+        }
         if (!running) return
         // odometer: needed to anchor the session distance (no anchor = no
         // distance or SOC energy for the economy windows), then every 5th cycle
@@ -286,6 +282,11 @@ class LeafPoller(
             }
         }
         if (slow && watchLights && running) readBcm(captured)
+        // values the load screen uses that only the normal cycle read: a session
+        // started on this screen had none of them (tire alert, ambient for the
+        // climate split fallback; battery temp above)
+        if (slow && running) readAmbient(captured)
+        if (cycle % 25 == 0 && running) readTires()
         elm.useEcu("797", "79A")
         queryVcm(captured, if (slow) VcmDecoder.LOAD_FAST + VcmDecoder.LOAD_SLOW else VcmDecoder.LOAD_FAST)
         elm.useEcu("79B", lbcRxAddr)
@@ -363,6 +364,24 @@ class LeafPoller(
      */
     /** Fast mode reads the odometer every cycle until the session is anchored, then every 5th. */
     internal fun fastOdoDue(cycle: Int): Boolean = odometerRaw == null || cycle % 5 == 0
+
+    /** Ambient/outside temp: broadcast 0x510 byte7, C = b7*0.5 - 40. */
+    private fun readAmbient(captured: MutableMap<String, String>) {
+        val af = elm.readBroadcast(ambientBroadcastId) ?: return
+        captured["ext $ambientBroadcastId"] = af.data.joinToString("") { b -> "%02X".format(b) }
+        val b7 = af.u(7)
+        if (b7 != 0xFF) {
+            val c = b7 * 0.5 - 40.0
+            if (c in -50.0..90.0) leaf = leaf.copy(ambientTempC = c)
+        }
+    }
+
+    /** TPMS broadcast 0x385 (may not exist on every car: timed read). */
+    private fun readTires() {
+        elm.readBroadcastTimed(tireBroadcastId, BROADCAST_TIMEOUT_MS)?.let {
+            leaf = leaf.copy(tiresPsi = CanDecoder.tires(it))
+        }
+    }
 
     /** Median of 3 frames of broadcast 0x5C5 (rejects corrupt BT reads), or null. */
     private fun readOdometer(captured: MutableMap<String, String>): Double? {

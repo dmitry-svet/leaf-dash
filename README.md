@@ -65,11 +65,12 @@ unchanged.
   integrated per sample, regen negative, reset with the trip) as a check on
   the component cards and the SOC-based trip kWh. While the screen is
   open the poller runs a fast cycle (LBC `2101` for pack A/V + SOC, speed,
-  VCM `1146`/`1151`/`1152`/`1255`; A/C / heater estimates and 12V
-  every 5th cycle; no pause) - the header shows the measured update
-  interval. The odometer `0x5C5` is read every cycle until the session
-  distance is anchored (a session started on this screen), then every 5th
-  cycle; cells and other slow values pause until it closes. Distance keeps
+  VCM `1146`/`1151`/`1152`/`1255`; A/C / heater estimates, 12V, battery
+  temps `2104` and ambient `0x510` every 5th cycle, tires `0x385` every
+  25th; no pause) - the header shows the measured update interval. The
+  odometer `0x5C5` is read every cycle until the session distance is
+  anchored (a session started on this screen), then every 5th cycle;
+  cells and other slow values pause until it closes. Distance keeps
   integrating speed and SOC stays fresh, so economy is unaffected.
 - **Update check**: at app launch, then every 6 h while it runs (and when
   it comes back to the foreground with 6 h passed) the app reads this repo's git tags (public GitHub API, no
