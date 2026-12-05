@@ -58,6 +58,7 @@ class LeafPoller(
     private var lastTickOdo = 0.0
     private var odoRejects = 0               // consecutive implausible odo readings
     private var lastUnitsMiles: Boolean? = null
+    private var meterAtOdoKm: Double? = null  // 0x5C5 km when the meter was last read
     private var cycle = 0                    // active poll cycles this session
     private var gidsMisses = 0               // consecutive 0x5B3 timeouts
     private val vcmFails = HashMap<Int, Int>() // consecutive failures per VCM DID
@@ -339,7 +340,7 @@ class LeafPoller(
         captured["meter 2101"] = text
         val km = GroupDecoder.meterOdometerKm(IsoTp.reassemble(text, trim = false))
         if (km == null) vcmFails[METER_KEY] = (vcmFails[METER_KEY] ?: 0) + 1
-        else { vcmFails[METER_KEY] = 0; leaf = leaf.copy(meterOdoKm = km) }
+        else { vcmFails[METER_KEY] = 0; leaf = leaf.copy(meterOdoKm = km); meterAtOdoKm = odoDisplayKm }
         elm.useEcu("79B", lbcRxAddr)
     }
 
@@ -496,7 +497,7 @@ class LeafPoller(
             debug = debug,
             odometerKm = distanceKm,   // smooth session distance -> tracker
             // Odo tile / logs: the meter's own km when read, else 0x5C5 converted
-            odoKm = leaf.meterOdoKm?.toDouble() ?: odoDisplayKm,
+            odoKm = odoTileKm(leaf.meterOdoKm, meterAtOdoKm, odoDisplayKm),
             cycle = cycle,
         )
     }
@@ -515,4 +516,16 @@ class LeafPoller(
         const val VIN_DID = -1          // vcmFails key for the VIN request
         const val METER_KEY = -2        // vcmFails key for the meter odometer
     }
+}
+
+/**
+ * Odo tile / log km: the meter's own km (as the dash shows it) plus what the
+ * 0x5C5 odometer moved since that meter read (the load screen fast cycle
+ * does not read the meter), else 0x5C5 converted. A move outside 0..500 km
+ * (km/mi toggle re-converts 0x5C5) is ignored until the next meter read.
+ */
+internal fun odoTileKm(meterKm: Int?, meterAtOdoKm: Double?, odoKm: Double?): Double? {
+    if (meterKm == null) return odoKm
+    val moved = if (meterAtOdoKm != null && odoKm != null) odoKm - meterAtOdoKm else 0.0
+    return meterKm + if (moved in 0.0..500.0) moved else 0.0
 }

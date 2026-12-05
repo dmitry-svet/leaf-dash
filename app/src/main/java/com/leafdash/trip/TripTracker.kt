@@ -110,11 +110,17 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
         val h = (nowMs - prev) / 3_600_000.0
         val m = load.motorKw ?: 0.0
         val e = loadEnergy
+        // aux + other = the pack power the motor and climate do not explain,
+        // not floored like the live gauge (VCM motor power read after pack A
+        // can exceed it), so the components sum to the battery energy
+        val bat = load.batteryKw
+        val rest = if (bat != null && load.motorKw != null) bat - m - (load.climateKw ?: 0.0)
+            else (load.auxKw ?: 0.0) + (load.otherKw ?: 0.0)
         loadEnergy = e.copy(
             tractionKwh = e.tractionKwh + m.coerceAtLeast(0.0) * h,
             regenKwh = e.regenKwh + (-m).coerceAtLeast(0.0) * h,
             climateKwh = e.climateKwh + (load.climateKw ?: 0.0) * h,
-            otherKwh = e.otherKwh + ((load.auxKw ?: 0.0) + (load.otherKw ?: 0.0)) * h,
+            otherKwh = e.otherKwh + rest * h,
             batteryKwh = e.batteryKwh + (load.batteryKw ?: 0.0) * h,
         )
     }

@@ -21,6 +21,16 @@ class LeafPollerTest {
         assertTrue(p.fastOdoDue(5))
     }
 
+    @Test fun odoTileFollowsBroadcastOdometerAfterTheMeterRead() {
+        // load screen fast mode does not read the meter ECU: the tile showed
+        // the last meter km frozen while the 0x5C5 odometer moved on
+        assertEquals(181655.0, odoTileKm(181651, 1000.0, 1004.0)!!, 1e-9)
+        assertEquals(181651.0, odoTileKm(181651, null, 1004.0)!!, 1e-9)
+        assertEquals(1004.0, odoTileKm(null, null, 1004.0)!!, 1e-9)
+        assertEquals(181651.0, odoTileKm(181651, 1000.0, 1609.0)!!, 1e-9)  // km/mi toggle
+        assertEquals(null, odoTileKm(null, null, null))
+    }
+
     @Test fun distanceIsSpeedIntegralScaledByGain() {
         val p = poller()
         var t = 1_000L

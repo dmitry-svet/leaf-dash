@@ -225,6 +225,18 @@ class TripTrackerTest {
         assertEquals(LoadEnergy(), t.loadEnergy)
     }
 
+    @Test fun loadComponentsSumToBatteryEnergy() {
+        // VCM motor power read later in the cycle than pack A can exceed the
+        // pack power: the live "other" is floored at 0, the trip sum must not be
+        val t = TripTracker()
+        val l = com.leafdash.can.Load(3.0, 3.5, 0.5, null, null, 0.3, 0.0)
+        t.onLoad(l, 0L)
+        t.onLoad(l, 9_000L)                              // 9 s = 1/400 h
+        val e = t.loadEnergy
+        assertEquals(e.batteryKwh, e.tractionKwh - e.regenKwh + e.climateKwh + e.otherKwh, 1e-12)
+        assertEquals(-1.0 / 400, e.otherKwh, 1e-12)     // 3.0 - 3.5 - 0.5
+    }
+
     @Test fun loadEnergySkipsUnknownValues() {
         val t = TripTracker()
         t.onLoad(load(null), 0L)

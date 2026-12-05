@@ -53,7 +53,10 @@ unchanged.
   average until the trip has 1 km). Back button at the right of the header. Each
   card shows its energy this trip (motor: traction and regen separately):
   component power integrated per poll sample (gaps > 30 s skipped), reset
-  with the trip, persisted. Motor and climate cards draw the last 10 min
+  with the trip, persisted. The other card's trip energy is pack minus motor
+  and climate without the live dial's floor at 0 (VCM motor power, read later
+  in the cycle than pack A, can exceed it), so the cards sum to the battery
+  trip kWh in the status line. Motor and climate cards draw the last 10 min
   as a pale area chart in the background (motor: traction up, regen down,
   0 at a third of the height, auto scale to the window's max traction /
   regen with its ends in the caption, above the bar in the bars view;
@@ -254,7 +257,9 @@ once. A DID failing 3 times in a row is skipped for the session.
 
 Meter ECU (`0x743` -> `0x763`, flow control block size 1) group `2101`:
 odometer in km as the dash shows it (p9-11, past the declared ISO-TP length)
-- feeds the Odo tile and logs when read, so no km/mi guess is needed there.
+- feeds the Odo tile and logs when read, so no km/mi guess is needed there;
+  the load screen fast cycle skips the meter, so the tile adds what `0x5C5`
+  moved since the last meter read (it froze there before).
 
 LBC extras: `2161` every 10th cycle = Hx (p2-3 / 102.4) and SOH% (p4-5 / 100,
 the LBC's own figure, which group 1 no longer overwrites; polled every cycle until it is in); `2101` p8-11 =
