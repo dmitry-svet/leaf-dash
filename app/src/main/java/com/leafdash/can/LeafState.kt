@@ -62,7 +62,8 @@ data class LeafState(
      * car sends gids (0x5B3, READY only), like LeafSpy: what the car will
      * release. On this car the SOC estimate below reads ~1.1 kWh higher at
      * 50-90% SOC and ~1.8 kWh at 15% (energy below the gids floor).
-     * Without gids: Ah left x the mean pack voltage over the rest of the discharge. Pack V falls with SOC
+     * Without gids: Ah left x the mean pack voltage over the rest of the
+     * discharge, minus [SOC_UNUSABLE_KWH] (never below 0). Pack V falls with SOC
      * ([REST_V0] + [REST_V_PER_SOC] x SOC, fitted to parked samples of this
      * car's logs, 31-97% SOC), so the mean from here to empty is V0 + k x SOC/2:
      * ~374 V from full, ~358 V from 20%. Matches the economy windows, whose
@@ -72,7 +73,8 @@ data class LeafState(
     val kwhRemaining: Double?
         get() = gids?.let { it * GID_WH / 1000.0 }
             ?: if (socPercent != null && ahCapacity != null)
-                socPercent / 100.0 * ahCapacity * (REST_V0 + REST_V_PER_SOC * socPercent / 2) / 1000.0
+                (socPercent / 100.0 * ahCapacity * (REST_V0 + REST_V_PER_SOC * socPercent / 2) / 1000.0 -
+                    SOC_UNUSABLE_KWH).coerceAtLeast(0.0)
             else null
 
     /**
@@ -96,6 +98,9 @@ data class LeafState(
 
         /** Nominal AZE0 pack voltage for stable energy estimation. */
         const val NOMINAL_V = 360.0
+
+        /** SOC-based kWh above gids x 77.5 near empty on this car (15% SOC: 2.8 vs 1.0). */
+        const val SOC_UNUSABLE_KWH = 1.8
 
         /** Resting pack voltage vs SOC %: V = REST_V0 + REST_V_PER_SOC x SOC. */
         const val REST_V0 = 354.5

@@ -20,10 +20,12 @@ class LeafStateTest {
 
     @Test fun kwhRemainingWithoutGidsUsesMeanVoltageOfTheRestOfTheDischarge() {
         // Ah left x mean pack V from here to empty (V = 354.5 + 0.397 x SOC)
+        // minus the 1.8 kWh the car won't release (gids floor), never below 0
         val full = LeafState(socPercent = 100.0, ahCapacity = 45.0)
-        assertEquals(45.0 * (354.5 + 0.397 * 50) / 1000, full.kwhRemaining!!, 1e-9)
+        assertEquals(45.0 * (354.5 + 0.397 * 50) / 1000 - 1.8, full.kwhRemaining!!, 1e-9)
         val low = LeafState(socPercent = 20.0, ahCapacity = 45.0)
-        assertEquals(9.0 * (354.5 + 0.397 * 10) / 1000, low.kwhRemaining!!, 1e-9)
+        assertEquals(9.0 * (354.5 + 0.397 * 10) / 1000 - 1.8, low.kwhRemaining!!, 1e-9)
+        assertEquals(0.0, LeafState(socPercent = 3.0, ahCapacity = 45.0).kwhRemaining!!, 1e-9)
         // accounting value stays at the nominal 360 V
         assertEquals(16.2, full.kwhFromSoc!!, 1e-9)
     }

@@ -92,7 +92,8 @@ unchanged.
   release (on this car ~1.1 kWh below the SOC estimate at 50-90% SOC,
   ~1.8 kWh at 15%). Without gids: Ah left x the mean pack voltage over the
   rest of the discharge (V = 354.5 + 0.397 x SOC, fitted to this car's
-  parked log samples at 31-97% SOC; ~374 V mean from full, ~358 V from 20%).
+  parked log samples at 31-97% SOC; ~374 V mean from full, ~358 V from 20%)
+  minus 1.8 kWh, floored at 0.
 - **Cell health tile** (next to SOC/Battery, same height): weakest cell voltage over
   min-max cell spread, from LBC group 2102; red when min < 3.15 V (turtle
   imminent) or spread > 200 mV.
