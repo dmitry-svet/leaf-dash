@@ -68,7 +68,7 @@ class LeafSpyLogTest {
 
     @Test fun vcmAndBroadcastFields() {
         val l = leaf.copy(
-            gids = 185, packAmps = -10.0, aux12A = -7.72, vin = "1N4AZ0CP2DC401434",
+            gids = 185, packAmps = -10.0, packAmps2 = -9.5, aux12A = -7.72, vin = "1N4AZ0CP2DC401434",
             qcCount = 186, l1l2Count = 4725, tiresPsi = listOf(39.25, 39.0, 38.75, null),
             motorPowerW = 37800, auxPower100W = 2, acPower250W = 3,
             estAcPower50W = 17, estHeaterPower250W = 8,
@@ -80,6 +80,7 @@ class LeafSpyLogTest {
         assertEquals(LeafSpyLog.HEADER.size, r.size)
         assertEquals("185", c("Gids"))
         assertEquals("-10.000", c("Pack Amps"))
+        assertEquals("-9.500", r[LeafSpyLog.HEADER.indexOf("Debug")])  // 2101 p2-5 current
         assertEquals("-7.72", c("12v Bat Amps"))
         assertEquals("1N4AZ0CP2DC401434", c("VIN"))
         assertEquals("186", c("QC"))

@@ -34,6 +34,7 @@ class GroupDecoderTest {
             "7BB102961010000034A 7BB2102860000016AFF 7BB22FFFFFF073A2AF8 " +
                 "7BB23978F3263038500 7BB245C132C000CE117 7BB2500069B75800005"))
         assertEquals(-0.354, s.packAmps!!, 0.001)    // raw +362 at rest = slight charge/noise
+        assertEquals(-0.822, s.packAmps2!!, 0.001)   // first current word p2-5 = 0x0000034A
         assertEquals(47.93, s.hx!!, 0.01)          // 0x132C / 102.4
     }
 

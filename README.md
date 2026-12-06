@@ -148,7 +148,9 @@ unchanged.
   pack temps (sensors 1/2/4, F and C), Hx, SOH, 12V, odometer km, ambient F,
   car speed (in the GPS speed column, and x100 as Speed1), phone battery,
   epoch, HVolt1/2, motor RPM and torque (VCM 1255/1254), gids, pack amps,
-  tires, power by consumer, charge counters, VIN. Fields LeafDash can't
+  tires, power by consumer, charge counters, VIN; the first Debug column
+  holds the LBC's second current reading (2101 p2-5, same sign as pack
+  amps) to compare against SOC drop. Fields LeafDash can't
   read (GPS, regen Wh, A/C pressure, motor/inverter temps) are blank.
   Settings buttons: **Start log / Stop log** (one file per session, named
   by start time: `Android/data/com.svet.leafdash/files/LOG_FILES/

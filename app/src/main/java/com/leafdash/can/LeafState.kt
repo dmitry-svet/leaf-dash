@@ -9,6 +9,7 @@ data class LeafState(
     val gids: Int? = null,
     val packVolts: Double? = null,
     val packAmps: Double? = null,      // + = discharge, - = regen/charge
+    val packAmps2: Double? = null,     // 2101 p2-5 current, same sign: datalog only (compare)
     val batteryTempC: Double? = null,
     val ambientTempC: Double? = null,
     val aux12V: Double? = null,        // 12V battery, measured by the ELM327 (ATRV)

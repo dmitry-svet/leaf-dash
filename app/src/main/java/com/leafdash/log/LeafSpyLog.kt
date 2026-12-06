@@ -84,7 +84,7 @@ object LeafSpyLog {
             "",                                                // GPS Status
             leaf.powerSwitch?.let { if (it) "1" else "0" } ?: "",
             "1", "0",                                          // BMS read, OBC not read
-            "",                                                // Debug
+            f(leaf.packAmps2, 3),                              // Debug: 2101 p2-5 current
             "", "", "",                                        // motor / inverter temps: not read
             leaf.speedKmh?.let { Math.round(it * 100).toString() } ?: "",   // Speed1 = raw 0x284 count
             "",                                                // Speed2
