@@ -39,8 +39,9 @@ unchanged.
   hide the consumption, SOH and Hx lines. All of it is remembered.
 - **Load screen** (swipe right on the dashboard or the small dial icon in
   its header; swipe left to return): live power split from the VCM -
-  motor (traction / regen, with RPM), climate (A/C + heater) and other (aux + the rest: pack power
-  minus motor, climate and aux, i.e. losses and DC/DC), shown as dials or
+  motor (traction / regen, with RPM), climate (A/C + heater) and other (live: aux only;
+  trip energy also counts the rest: pack power minus motor, climate and
+  aux, i.e. losses and DC/DC), shown as dials or
   bars (icon next to the title switches, remembered). Climate is one fast VCM value (`1151`);
   its A/C / heater split follows the ratio of the VCM estimates
   `1261`/`1262` (outside temperature decides when both are 0). VCM motor

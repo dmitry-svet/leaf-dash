@@ -113,7 +113,7 @@ fun LoadScreen(state: DashState, bars: Boolean, onBars: (Boolean) -> Unit, onRes
         if (!tab) TopPlates(state, onResetTrip, wide = false)
         val e = state.loadEnergy
         val climate = listOf(t("A/C", "Кондиціонер") to load.acKw, t("Heater", "Обігрів") to load.heaterKw)
-        val other = listOf(t("Aux", "Допоміжні") to load.auxKw, t("Other", "Інше") to load.otherKw)
+        val other = listOf(t("Aux", "Допоміжні") to load.auxKw)
         val hist = state.loadHistory
         val climateChart: DrawScope.() -> Unit = {
             areaChart(hist, 0.0, 5.0, listOf<(LoadPoint) -> Double?>({ it.acKw }, { it.heaterKw })) { i, _ -> if (i == 0) AC else HEAT }
