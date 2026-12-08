@@ -106,9 +106,12 @@ unchanged.
   counts, up to 0.05 kWh, so SOC noise is not summed as consumption.
 - **Distance**: smooth km = 0x284 speed integral anchored on the coarse
   0x5C5 odometer, each increment scaled by a gain calibrated from odometer
-  tick-to-tick spans of 16+ km (0x284 reads ~3.6% under the odometer on this
-  car). The gain is saved and seeds the next session, so short trips use it
-  too; it is never applied backwards. Ticks first seen after a gap in
+  tick-to-tick spans summed across sessions, once they total 16+ km (0x284
+  reads ~3.6% under the odometer on this car; before, one session had to
+  reach 16 km, so cars driven on short trips never calibrated). The totals
+  are halved past 300 km so a tire change is learned; a span far off the
+  raw distance (corrupt read) is skipped. Gain and totals are saved and seed
+  the next session; the gain is never applied backwards. Ticks first seen after a gap in
   odometer reads (load screen fast mode) are not used for calibration.
   Corrupt/backwards odometer reads and short 0x284/0x5C5 frames are rejected.
 - **Robust sessions**: auto-reconnect every 10 s; a watchdog kills a hung

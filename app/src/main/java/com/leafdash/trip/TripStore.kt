@@ -162,6 +162,15 @@ class TripStore(private val context: Context) {
         context.tripDataStore.edit { it[SPEED_GAIN] = gain }
     }
 
+    /** Summed odometer tick spans behind the gain: (odometer km, raw speed km). */
+    suspend fun loadSpeedCalib(): Pair<Double, Double> = context.tripDataStore.data.first().let {
+        (it[CALIB_ODO_KM] ?: 0.0) to (it[CALIB_RAW_KM] ?: 0.0)
+    }
+
+    suspend fun saveSpeedCalib(c: Pair<Double, Double>) {
+        context.tripDataStore.edit { it[CALIB_ODO_KM] = c.first; it[CALIB_RAW_KM] = c.second }
+    }
+
     suspend fun loadLastDevice(): String? = context.tripDataStore.data.first()[LAST_DEVICE]
 
     suspend fun saveLastDevice(address: String) {
@@ -208,6 +217,8 @@ class TripStore(private val context: Context) {
         val RESERVE_KWH = doublePreferencesKey("reserve_kwh")
         val TIRE_MIN_BAR = doublePreferencesKey("tire_min_bar")
         val SPEED_GAIN = doublePreferencesKey("speed_gain")
+        val CALIB_ODO_KM = doublePreferencesKey("speed_calib_odo_km")
+        val CALIB_RAW_KM = doublePreferencesKey("speed_calib_raw_km")
         val DATA_LOG_ENABLED = booleanPreferencesKey("data_log_enabled")
         val LAST_DEVICE = stringPreferencesKey("last_device")
         val LANG_UK = booleanPreferencesKey("lang_uk")

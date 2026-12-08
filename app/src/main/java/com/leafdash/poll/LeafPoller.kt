@@ -29,6 +29,9 @@ class LeafPoller(
     private val logLine: (String) -> Unit = {},
     /** Speed->distance scale calibrated in earlier sessions (see [speedGain]). */
     seedGain: Double = 1.0,
+    /** Odometer / raw speed-integral km summed over earlier sessions' tick spans. */
+    seedCalibOdoKm: Double = 0.0,
+    seedCalibRawKm: Double = 0.0,
 ) {
     private val elm = Elm327(transport)
 
@@ -53,8 +56,11 @@ class LeafPoller(
     /** Speed->distance scale, calibrated from odometer ticks over long spans. */
     @Volatile var speedGain = seedGain.coerceIn(MIN_GAIN, MAX_GAIN)
         private set
-    private var calibOdo: Double? = null     // odo km at first tick (calibration start)
-    private var calibSess = 0.0              // raw sessionDist at first tick
+    private var calibOdo: Double? = null     // odo km at the last prompt tick (span start)
+    private var calibSess = 0.0              // raw sessionDist at that tick
+    /** Tick-to-tick spans summed across sessions: (odometer km, raw speed km). */
+    @Volatile var calibration = seedCalibOdoKm to seedCalibRawKm
+        private set
     private var lastTickOdo = 0.0
     private var odoRejects = 0               // consecutive implausible odo readings
     private var lastUnitsMiles: Boolean? = null
@@ -447,14 +453,22 @@ class LeafPoller(
                 val c0 = calibOdo
                 if (!promptRead) {
                     // tick happened somewhere in an odometer read gap
-                } else if (c0 == null) { calibOdo = odoKmConv; calibSess = sessionDist }
-                else {
-                    // only calibrate over a long span: the odometer is integer km/mi
-                    // and the anchor lands mid-tick, so short spans overstate it
-                    val rawSpan = sessionDist - calibSess
-                    if (rawSpan > CALIB_MIN_KM) {
-                        speedGain = ((odoKmConv - c0) / rawSpan).coerceIn(MIN_GAIN, MAX_GAIN)
+                } else {
+                    val oSpan = c0?.let { odoKmConv - it } ?: 0.0
+                    val rSpan = sessionDist - calibSess
+                    // a span far off the raw distance = an accepted corrupt read
+                    if (c0 != null && Math.abs(oSpan - rSpan) <= 1.0 + (MAX_GAIN - 1) * rSpan) {
+                        // spans add up across sessions (short trips never reached
+                        // 16 km in one); halved past CALIB_MAX_KM so a tire
+                        // change is learned. Gain only once the total is long:
+                        // the odometer is integer km/mi
+                        var (o, r) = calibration
+                        o += oSpan; r += rSpan
+                        if (r > CALIB_MAX_KM) { o /= 2; r /= 2 }
+                        calibration = o to r
+                        if (r > CALIB_MIN_KM) speedGain = (o / r).coerceIn(MIN_GAIN, MAX_GAIN)
                     }
+                    calibOdo = odoKmConv; calibSess = sessionDist
                 }
                 lastTickOdo = odoKmConv
             }
@@ -509,6 +523,7 @@ class LeafPoller(
         const val MAX_ODO_STEP = 10.0
         const val ODO_REJECT_LIMIT = 3  // this many in a row = counter really moved
         const val CALIB_MIN_KM = 16.0   // calibrate gain only past this raw distance
+        const val CALIB_MAX_KM = 300.0  // summed spans beyond this are halved
         const val MIN_GAIN = 0.85
         const val MAX_GAIN = 1.15
         const val MAX_TICK_LATE_MS = 15_000L  // odometer read gap beyond this = tick timing unknown

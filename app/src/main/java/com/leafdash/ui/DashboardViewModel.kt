@@ -42,6 +42,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
 
     @Volatile private var unitsMiles = false
     private var speedGain = 1.0     // odometer-calibrated speed scale, carried across sessions
+    private var speedCalib = 0.0 to 0.0   // summed tick spans behind it (odo km, raw km)
 
     /** Whether to auto-reconnect (disabled by a manual disconnect). */
     @Volatile var autoReconnect = true
@@ -111,6 +112,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             unitsMiles = tripStore.loadUnitsMiles()
             speedGain = tripStore.loadSpeedGain()
+            speedCalib = tripStore.loadSpeedCalib()
             _state.value = _state.value.copy(odoMiles = unitsMiles)
             _lastDevice.value = tripStore.loadLastDevice()
             _logEnabled.value = tripStore.loadLogEnabled()
@@ -207,7 +209,9 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             tracker = t
             val session = ++sessionNo
             // demo data has no real odometer: never seed from or save its gain
-            val p = LeafPoller(transport, active = active, logLine = ::logLine, seedGain = if (active) speedGain else 1.0)
+            val p = if (active) LeafPoller(transport, active = true, logLine = ::logLine, seedGain = speedGain,
+                    seedCalibOdoKm = speedCalib.first, seedCalibRawKm = speedCalib.second)
+                else LeafPoller(transport, active = false, logLine = ::logLine)
             p.setUnitsMiles(unitsMiles)
             p.fastLoad = fastLoad
             p.watchLights = AppTheme.auto == AutoMode.LIGHTS
@@ -221,6 +225,10 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                     if (active && p.speedGain != speedGain) {
                         speedGain = p.speedGain
                         tripStore.saveSpeedGain(speedGain)
+                    }
+                    if (active && p.calibration != speedCalib) {   // changes once per odometer km
+                        speedCalib = p.calibration
+                        tripStore.saveSpeedCalib(speedCalib)
                     }
                     // one load sample per fresh poll cycle (status updates repeat the cycle)
                     if (ps.connected && ps.cycle != lastPowerCycle) {

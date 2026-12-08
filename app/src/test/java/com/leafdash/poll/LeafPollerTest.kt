@@ -63,6 +63,28 @@ class LeafPollerTest {
         assertEquals(0.0, minStep, 1e-9)               // distance never goes backwards
     }
 
+    @Test fun shortSessionsCalibrateTogether() {
+        // users with trips under 16 km never calibrated: gain stayed 1.0 and
+        // distance read ~3.6% short. Tick spans now add up across sessions
+        var gain = 1.0
+        var calib = 0.0 to 0.0
+        var start = 1000.4
+        repeat(4) {
+            val p = LeafPoller(MockTransport(emptyMap()), seedGain = gain,
+                seedCalibOdoKm = calib.first, seedCalibRawKm = calib.second)
+            drive(p, 7.0, speedFactor = 1.04, startKm = start)
+            gain = p.speedGain; calib = p.calibration; start += 7.0
+        }
+        assertEquals(1 / 1.04, gain, 0.01)
+        assertTrue(calib.second > 16.0)
+    }
+
+    @Test fun calibrationTotalsHalveSoATireChangeIsLearned() {
+        val p = LeafPoller(MockTransport(emptyMap()), seedCalibOdoKm = 400.0, seedCalibRawKm = 400.0)
+        drive(p, 3.0, speedFactor = 1.04)
+        assertTrue(p.calibration.second < 300.0)
+    }
+
     @Test fun seededGainAppliesFromTheFirstKm() {
         val p = LeafPoller(MockTransport(emptyMap()), seedGain = 1.036)
         var t = 1_000L

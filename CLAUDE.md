@@ -48,9 +48,10 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. adb:
   so off-app driving and reconnect odometer jumps are never counted.
 - Distance = odometer anchor + speed integral, each increment x
   `LeafPoller.speedGain` (`updateDistance`; not clamped to the odometer).
-  The gain is calibrated from odometer tick spans >= 16 km (~1.036 on this
-  car: 0x284 under-reads), persisted by `TripStore` and seeded into the
-  next poller; never applied retroactively (steps the distance backwards).
+  The gain is calibrated from odometer tick-to-tick spans summed across
+  sessions once they total >= 16 km (~1.036 on this car: 0x284
+  under-reads; halved past 300 km), gain and totals persisted by
+  `TripStore` and seeded into the next poller; never applied retroactively (steps the distance backwards).
   Ticks seen after an odometer read gap > 15 s (fast mode) don't calibrate.
   Odometer readings that go backwards or jump implausibly are corrupt BT
   reads: rejected, re-anchor only after 3 in a row. Unit (km/mi) toggle
