@@ -97,6 +97,22 @@ private val SCHEMES = mapOf(
     ThemeId.NIGHT to dark(0x000000, 0x0F0E0C, 0xE8C98F, 0x8C7B5E, 0x2A261F, 0xE0A458, 0x000000, 0x2A261F),
 )
 
+/** Usable kWh left: <= 5 low (pink), <= 3 critical (red); unknown = no highlight. */
+enum class RemainBand { OK, LOW, CRITICAL }
+
+fun remainBand(kwh: Double?): RemainBand = when {
+    kwh == null || kwh > 5.0 -> RemainBand.OK
+    kwh > 3.0 -> RemainBand.LOW
+    else -> RemainBand.CRITICAL
+}
+
+/** Remaining-energy value color, or null for the normal text color. */
+fun Pal.remain(kwh: Double?): Color? = when (remainBand(kwh)) {
+    RemainBand.OK -> null
+    RemainBand.LOW -> con
+    RemainBand.CRITICAL -> danger
+}
+
 /** Battery temperature color band: <=0 cold, below 25 ok, below 38 warm, else hot (degrees C). */
 enum class TempBand { COLD, OK, WARM, HOT }
 

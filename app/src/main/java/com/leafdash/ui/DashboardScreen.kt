@@ -213,7 +213,8 @@ private fun LiveTiles(state: DashState, modifier: Modifier = Modifier, stretch: 
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Tile("SOC", fmt(leaf.socPercent, 1, "%"), Modifier.weight(0.8f).fillMaxHeight(), big = true)
-            Tile(t("Usable", "Доступно"), fmt(usableKwh(state), 1, " kWh"), Modifier.weight(1f).fillMaxHeight(), big = true)
+            Tile(t("Usable", "Доступно"), fmt(usableKwh(state), 1, " kWh"), Modifier.weight(1f).fillMaxHeight(), big = true,
+                color = AppTheme.pal.remain(usableKwh(state)))
             // weakest cell V (tenths) over min-max spread (mV), no legend;
             // red = weakest cell dictates power cut (turtle) / cells diverging
             CellsTile(leaf.cellMinV, leaf.cellMaxV, Modifier.weight(0.8f).fillMaxHeight())
@@ -238,7 +239,8 @@ private fun TabletTiles(state: DashState, modifier: Modifier = Modifier) {
             Tile("SOC", fmt(leaf.socPercent, 1, "%"), Modifier.weight(1f).fillMaxHeight(), style = big)
         }
         row {
-            Tile(t("Usable", "Доступно"), fmt(usable, 1, " kWh"), Modifier.weight(1f).fillMaxHeight(), style = mid)
+            Tile(t("Usable", "Доступно"), fmt(usable, 1, " kWh"), Modifier.weight(1f).fillMaxHeight(), style = mid,
+                color = AppTheme.pal.remain(usable))
             CellsTile(leaf.cellMinV, leaf.cellMaxV, Modifier.weight(1f).fillMaxHeight(), MaterialTheme.typography.displaySmall)
         }
         row {
@@ -382,7 +384,7 @@ private fun FitText(
 }
 
 @Composable
-private fun Tile(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, style: TextStyle? = null) {
+private fun Tile(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, style: TextStyle? = null, color: Color? = null) {
     Card(modifier) {
         Column(Modifier.padding(10.dp).then(if (style != null) Modifier.fillMaxHeight() else Modifier), verticalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = if (style != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -390,6 +392,7 @@ private fun Tile(label: String, value: String, modifier: Modifier = Modifier, bi
                 value,
                 style = style ?: if (big) MaterialTheme.typography.headlineLarge
                 else MaterialTheme.typography.headlineSmall,
+                color = color,
             )
         }
     }

@@ -220,6 +220,7 @@ class MainActivity : ComponentActivity() {
         }
 
         if (showSettings) {
+            BackHandler { showSettings = false }
             val logOn by vm.logEnabled.collectAsState()
             val logUrl by vm.logUrl.collectAsState()
             val streamOn by vm.streamEnabled.collectAsState()

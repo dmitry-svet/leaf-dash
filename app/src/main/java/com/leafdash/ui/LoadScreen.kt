@@ -196,7 +196,7 @@ private fun TopPlates(state: DashState, onResetTrip: () -> Unit, wide: Boolean) 
             Modifier.weight(1f), onResetTrip)
         Plate(if (wide) t("Trip avg", "Витрата поїздки") else t("Avg", "Витрата"), fmt(state.trip.kwhPer100, 1),
             t("kWh/100", "кВт·г/100"), MOT, size, Modifier.weight(1f))
-        Plate(t("Remaining", "Залишок"), fmt(usable, 1), t("kWh", "кВт·г"), text, size, Modifier.weight(1f))
+        Plate(t("Remaining", "Залишок"), fmt(usable, 1), t("kWh", "кВт·г"), AppTheme.pal.remain(usable) ?: text, size, Modifier.weight(1f))
         Plate(t("Range", "Запас"), fmt(usable?.let { it / refEff * 100 }, 0), t("km", "км"), text, size, Modifier.weight(1f))
     }
 }

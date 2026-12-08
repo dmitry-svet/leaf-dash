@@ -90,7 +90,8 @@ unchanged.
   that window's own measured efficiency (clamped 5–60 kWh/100), applied to
   the remaining energy minus the "Unusable capacity" setting (default 0 kWh;
   on degraded packs weak cells cut power well above 0% SOC). The "Usable"
-  tile shows that same reduced energy. Remaining energy = gids x 77.5 Wh
+  tile shows that same reduced energy (and the load screen's Remaining
+  plate): its value turns pink at <= 5 kWh, red at <= 3 kWh. Remaining energy = gids x 77.5 Wh
   when the car sends gids (READY only), like LeafSpy: what the car will
   release (on this car ~1.1 kWh below the SOC estimate at 50-90% SOC,
   ~1.8 kWh at 15%). Without gids: Ah left x the mean pack voltage over the
