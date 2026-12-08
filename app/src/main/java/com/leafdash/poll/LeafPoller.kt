@@ -32,6 +32,9 @@ class LeafPoller(
     /** Odometer / raw speed-integral km summed over earlier sessions' tick spans. */
     seedCalibOdoKm: Double = 0.0,
     seedCalibRawKm: Double = 0.0,
+    /** Previous session's last distance and the gap since, to continue after a short dropout. */
+    private var seedDistanceKm: Double? = null,
+    private val seedGapMs: Long = 0,
 ) {
     private val elm = Elm327(transport)
 
@@ -444,7 +447,9 @@ class LeafPoller(
         }
         if (odoKmConv != null) {
             if (odoAnchorKm == null) {
-                odoAnchorKm = odoKmConv; sessionDist = 0.0; scaledDist = 0.0
+                odoAnchorKm = bridgeAnchorKm(seedDistanceKm, odoKmConv, seedGapMs)
+                seedDistanceKm = null    // only the session's first anchor continues
+                sessionDist = 0.0; scaledDist = 0.0
                 calibOdo = null; calibSess = 0.0; lastTickOdo = odoKmConv
             }
             // recalibrate gain only when the odometer ticks (stable between ticks);
@@ -543,4 +548,23 @@ internal fun odoTileKm(meterKm: Int?, meterAtOdoKm: Double?, odoKm: Double?): Do
     if (meterKm == null) return odoKm
     val moved = if (meterAtOdoKm != null && odoKm != null) odoKm - meterAtOdoKm else 0.0
     return meterKm + if (moved in 0.0..500.0) moved else 0.0
+}
+
+/** Max km a car can move in a link gap of [gapMs] (130 km/h + a 1 km odometer tick). */
+fun bridgeMaxKm(gapMs: Long): Double = gapMs / 3_600_000.0 * 130.0 + 1.0
+
+/**
+ * First anchor of a session after a short dropout: continue the previous
+ * session's distance [prevKm] when the odometer [odoKm] has not ticked past
+ * it, mid-km of the new tick when it has (the truncated odometer is up to
+ * 1 km behind), a plain anchor when the move does not fit the gap.
+ */
+internal fun bridgeAnchorKm(prevKm: Double?, odoKm: Double, gapMs: Long): Double {
+    if (prevKm == null) return odoKm
+    val max = bridgeMaxKm(gapMs)
+    return when {
+        odoKm < prevKm - 1.0 || odoKm > prevKm + max -> odoKm
+        odoKm <= prevKm -> prevKm
+        else -> maxOf(odoKm, minOf(odoKm + 0.5, prevKm + max))
+    }
 }

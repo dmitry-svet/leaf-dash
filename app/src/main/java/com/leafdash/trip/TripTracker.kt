@@ -63,6 +63,7 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
     private var prevOdo: Double? = null
     private var prevKwh: Double? = null
     private var badOdoStreak = 0
+    private var bridgeMaxKm: Double? = null  // set by a bridged rebaseline until the next sample
     private var chargeMinSoc: Double? = snapshot.chargeMinSoc
     private val parked = ParkedEnergy()
 
@@ -83,12 +84,17 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
 
     /**
      * Link reconnect within the same car-on cycle (BT dropout at a traffic
-     * light etc.): rebaseline so the gap isn't counted, but keep carOn.
+     * light etc.), keeping carOn. Without [bridgeMaxKm] the gap isn't counted.
+     * With it (short dropout) the baselines are kept, so the gap's distance
+     * and SOC drop count, if the first new sample moved 0..[bridgeMaxKm] km;
+     * otherwise that sample rebaselines.
      */
-    fun rebaseline() {
+    fun rebaseline(bridgeMaxKm: Double? = null) {
+        prevPowerMs = null
+        this.bridgeMaxKm = bridgeMaxKm
+        if (bridgeMaxKm != null) return
         prevOdo = null
         prevKwh = null
-        prevPowerMs = null
         parked.reset()
     }
 
@@ -135,6 +141,14 @@ class TripTracker(snapshot: TripSnapshot = TripSnapshot()) {
     fun onSample(kwh: Double?, cumKm: Double, soc: Double?, speedKmh: Double? = null, packVolts: Double? = null) {
         val pOdo = prevOdo
         val pKwh = prevKwh
+        val bridge = bridgeMaxKm
+        bridgeMaxKm = null
+        if (bridge != null && pOdo != null && (cumKm - pOdo) !in 0.0..bridge) {
+            prevOdo = cumKm       // not the same drive: drop the bridge
+            prevKwh = kwh
+            parked.reset()
+            return
+        }
         if (pOdo == null) {
             prevOdo = cumKm
         } else {

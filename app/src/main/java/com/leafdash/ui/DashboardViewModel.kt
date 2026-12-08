@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.leafdash.poll.DashState
 import com.leafdash.poll.LeafPoller
+import com.leafdash.poll.bridgeMaxKm
 import com.leafdash.transport.Transport
 import com.leafdash.trip.TripLogStore
 import com.leafdash.trip.TripLogger
@@ -183,6 +184,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     @Volatile private var lastActiveMs = 0L   // last time we had live vehicle data
+    @Volatile private var lastDistanceKm: Double? = null  // last session distance (bridges a dropout)
 
     fun connect(transport: Transport, active: Boolean) {
         if (sessionJob?.isActive == true) return
@@ -198,19 +200,28 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             // rebaseline only. Reset "since car on" on app launch or after a long
             // gap since the last LIVE data (car really was off - not just failed
             // reconnect attempts, which don't update lastActiveMs).
+            // A dropout up to BRIDGE_GAP_MS is bridged: the new session continues
+            // the last distance and SOC, so the km driven meanwhile count.
             val existing = tracker
             val gapMs = System.currentTimeMillis() - lastActiveMs
+            val bridgeFrom = lastDistanceKm.takeIf { active && existing != null && gapMs <= BRIDGE_GAP_MS }
             val t = if (existing != null) {
-                if (gapMs > CAR_OFF_GAP_MS) existing.onSessionStart() else existing.rebaseline()
+                when {
+                    gapMs > CAR_OFF_GAP_MS -> existing.onSessionStart()
+                    bridgeFrom != null -> existing.rebaseline(bridgeMaxKm(gapMs))
+                    else -> existing.rebaseline()
+                }
                 existing
             } else {
                 TripTracker(tripStore.load()).also { it.onSessionStart() }
             }
             tracker = t
-            val session = ++sessionNo
+            // a bridged session keeps the trip log's session id: its distance continues
+            val session = if (bridgeFrom != null) sessionNo else ++sessionNo
             // demo data has no real odometer: never seed from or save its gain
             val p = if (active) LeafPoller(transport, active = true, logLine = ::logLine, seedGain = speedGain,
-                    seedCalibOdoKm = speedCalib.first, seedCalibRawKm = speedCalib.second)
+                    seedCalibOdoKm = speedCalib.first, seedCalibRawKm = speedCalib.second,
+                    seedDistanceKm = bridgeFrom, seedGapMs = gapMs)
                 else LeafPoller(transport, active = false, logLine = ::logLine)
             p.setUnitsMiles(unitsMiles)
             p.fastLoad = fastLoad
@@ -239,6 +250,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                         loadHistory.add(now, load)
                     }
                     ps.odometerKm?.let { km ->     // already km + smoothed by poller
+                        lastDistanceKm = km
                         t.onSample(ps.leaf.kwhFromSoc, km, ps.leaf.socPercent, ps.leaf.speedKmh, ps.leaf.packVolts)
                         if (++samples % 20 == 0) tripStore.save(t.snapshot())
                         logTripSample(ps, km, session)
@@ -529,5 +541,6 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** Link gap longer than this = the car was actually off. */
         const val CAR_OFF_GAP_MS = 30 * 60 * 1000L
+        const val BRIDGE_GAP_MS = 10 * 60 * 1000L
     }
 }

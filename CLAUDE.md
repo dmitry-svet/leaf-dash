@@ -45,7 +45,11 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. adb:
 
 - All economy windows accumulate per-sample deltas of **app-connected
   distance only**; each session rebaselines (`TripTracker.onSessionStart`),
-  so off-app driving and reconnect odometer jumps are never counted.
+  so off-app driving and reconnect odometer jumps are never counted. Except
+  a dropout <= 10 min (`BRIDGE_GAP_MS`): the poller anchors on the last
+  distance (`bridgeAnchorKm`), the tracker keeps its baselines
+  (`rebaseline(bridgeMaxKm)`) and the trip log keeps the session id, so the
+  gap counts (users lost ~5 of 30 km to BT dropouts).
 - Distance = odometer anchor + speed integral, each increment x
   `LeafPoller.speedGain` (`updateDistance`; not clamped to the odometer).
   The gain is calibrated from odometer tick-to-tick spans summed across

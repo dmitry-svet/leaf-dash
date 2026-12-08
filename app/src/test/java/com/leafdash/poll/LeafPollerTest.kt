@@ -31,6 +31,17 @@ class LeafPollerTest {
         assertEquals(null, odoTileKm(null, null, null))
     }
 
+    @Test fun reconnectAnchorContinuesThePreviousSession() {
+        assertEquals(1000.0, bridgeAnchorKm(null, 1000.0, 60_000), 1e-9)       // fresh session
+        assertEquals(1000.3, bridgeAnchorKm(1000.3, 1000.0, 60_000), 1e-9)     // no tick in the gap
+        assertEquals(1001.5, bridgeAnchorKm(1000.3, 1001.0, 60_000), 1e-9)     // passed a tick: mid-km
+        assertEquals(1050.0, bridgeAnchorKm(1000.3, 1050.0, 60_000), 1e-9)     // implausible: plain anchor
+        assertEquals(1000.0, bridgeAnchorKm(1003.0, 1000.0, 60_000), 1e-9)     // previous far ahead: plain
+        val p = LeafPoller(MockTransport(emptyMap()), seedDistanceKm = 1000.3, seedGapMs = 60_000)
+        p.updateDistance(1000.0, 0.0, 1_000L)
+        assertEquals(1000.3, p.distanceKm!!, 1e-9)
+    }
+
     @Test fun distanceIsSpeedIntegralScaledByGain() {
         val p = poller()
         var t = 1_000L

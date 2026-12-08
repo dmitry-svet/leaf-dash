@@ -116,6 +116,11 @@ unchanged.
   Corrupt/backwards odometer reads and short 0x284/0x5C5 frames are rejected.
 - **Robust sessions**: auto-reconnect every 10 s; a watchdog kills a hung
   link (frozen dongle, car turned off) after 30 s so reconnect can take over.
+  A dropout of up to 10 min is bridged: the new session continues the last
+  distance (anchored on it while the odometer has not ticked past it, else
+  mid-km of the new tick) and SOC, so the km and energy of the gap count in
+  the economy windows and the trip log; a move beyond 130 km/h over the gap
+  + 1 km is not bridged. Longer gaps rebaseline (off-app driving excluded).
 - **Demo mode**: runs the whole app with synthetic data — no car needed.
 - **Trip log** (Settings -> Trip log): one row per drive, car on to car off
   (30 min without data ends a trip; BT dropouts stay inside it). Columns:
@@ -124,8 +129,9 @@ unchanged.
   charging while parked is not subtracted), Wh/km, start/end SOC and kWh, Ah, SOH, Hx, start/end pack
   V, lowest cell V and widest cell spread during the drive, temps. Distance
   and energy are summed per sample within each BT session (like the economy
-  windows): a reconnect re-anchors distance on the integer-mile odometer, and
-  driving while the link was down is excluded from both. Stored in
+  windows): a reconnect after more than 10 min re-anchors distance on the
+  integer-mile odometer, and driving while the link was down is excluded
+  from both; a shorter dropout is bridged (see Robust sessions). Stored in
   the app's files dir (`trips.csv` + in-progress `trip_current.csv`, which
   survives an app restart); "Export CSV" saves it anywhere via the system
   file picker; Settings -> "LeafSpy trip log import" merges drives from a

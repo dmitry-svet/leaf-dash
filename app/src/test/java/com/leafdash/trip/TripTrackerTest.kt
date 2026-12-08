@@ -39,6 +39,31 @@ class TripTrackerTest {
         assertEquals(5.0, t.carOn.km, 1e-9)       // carOn reset at session start
     }
 
+    @Test fun shortDropoutIsBridged() {
+        // BT dropped for ~1 min while driving: the km and SOC drop of the gap
+        // used to be lost with every reconnect (user saw 25 km for 30 driven)
+        val t = TripTracker()
+        t.onSample(20.0, 1000.0, null, DRIVE)
+        t.onSample(19.0, 1005.0, null, DRIVE)
+        t.rebaseline(bridgeMaxKm = 3.0)
+        t.onSample(18.8, 1006.5, null, DRIVE)    // first sample of the new session
+        t.onSample(18.0, 1010.0, null, DRIVE)
+        assertEquals(10.0, t.trip.km, 1e-9)
+        assertEquals(2.0, t.trip.kwh, 1e-9)
+        assertEquals(10.0, t.carOn.km, 1e-9)
+    }
+
+    @Test fun bridgeRejectsJumpBeyondTheGap() {
+        val t = TripTracker()
+        t.onSample(20.0, 1000.0, null, DRIVE)
+        t.onSample(19.0, 1005.0, null, DRIVE)
+        t.rebaseline(bridgeMaxKm = 3.0)
+        t.onSample(17.0, 1050.0, null, DRIVE)    // 45 km in a 1 min gap: not the same drive
+        t.onSample(16.0, 1055.0, null, DRIVE)
+        assertEquals(10.0, t.trip.km, 1e-9)
+        assertEquals(2.0, t.trip.kwh, 1e-9)
+    }
+
     @Test fun withinSessionCatchUpCounted() {
         val t = TripTracker()
         t.onSample(20.0, 1000.0, null, DRIVE)
