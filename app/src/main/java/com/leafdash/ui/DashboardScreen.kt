@@ -2,8 +2,6 @@ package com.leafdash.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -65,17 +63,7 @@ fun DashboardScreen(
             .fillMaxSize()
             // swipe left anywhere on the dashboard opens the statistics screen,
             // swipe right the live load screen
-            .pointerInput(Unit) {
-                val threshold = 120.dp.toPx()
-                var dx = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { dx = 0f },
-                    onDragEnd = {
-                        if (dx < -threshold) onOpenStats()
-                        else if (dx > threshold) onOpenLoad()
-                    },
-                ) { _, delta -> dx += delta }
-            }
+            .swipeNav(onLeft = onOpenStats, onRight = onOpenLoad)
             .then(if (tab) Modifier else Modifier.verticalScroll(rememberScrollState()))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

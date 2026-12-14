@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +40,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,14 +84,7 @@ fun LoadScreen(state: DashState, bars: Boolean, onBars: (Boolean) -> Unit, onRes
     Column(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
-                val threshold = 120.dp.toPx()
-                var dx = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { dx = 0f },
-                    onDragEnd = { if (dx < -threshold) onBack() },
-                ) { _, delta -> dx += delta }
-            }
+            .swipeNav(onLeft = onBack)
             .then(if (tab) Modifier else Modifier.verticalScroll(rememberScrollState()))
             .padding(horizontal = if (tab) 8.dp else 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -196,7 +187,7 @@ private fun TopPlates(state: DashState, onResetTrip: () -> Unit, wide: Boolean) 
             Modifier.weight(1f), onResetTrip)
         Plate(if (wide) t("Trip avg", "Витрата поїздки") else t("Avg", "Витрата"), fmt(state.trip.kwhPer100, 1),
             t("kWh/100", "кВт·г/100"), MOT, size, Modifier.weight(1f))
-        Plate(t("Remaining", "Залишок"), fmt(usable, 1), t("kWh", "кВт·г"), AppTheme.pal.remain(usable) ?: text, size, Modifier.weight(1f))
+        Plate(t("Remaining", "Залишок"), fmt(usable, if (wide) 2 else 1), t("kWh", "кВт·г"), AppTheme.pal.remain(usable) ?: text, size, Modifier.weight(1f))
         Plate(t("Range", "Запас"), fmt(usable?.let { it / refEff * 100 }, 0), t("km", "км"), text, size, Modifier.weight(1f))
     }
 }

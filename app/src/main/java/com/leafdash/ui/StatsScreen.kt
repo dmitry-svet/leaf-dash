@@ -3,7 +3,6 @@ package com.leafdash.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +32,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
@@ -76,14 +74,7 @@ fun StatsScreen(trips: List<TripRecord>, view: StatsView, onView: (StatsView) ->
     Column(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
-                val threshold = 120.dp.toPx()
-                var dx = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { dx = 0f },
-                    onDragEnd = { if (dx > threshold) onBack() },
-                ) { _, delta -> dx += delta }
-            }
+            .swipeNav(onRight = onBack)
             .then(if (tab) Modifier else Modifier.verticalScroll(rememberScrollState()))
             .padding(horizontal = if (tab) 8.dp else 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

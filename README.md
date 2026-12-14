@@ -28,6 +28,9 @@ unchanged.
   every cycle, every 5th on the load screen; the last state is kept when
   no frame comes). A dark mode with Light chosen uses Dark. Chart and status colors have a palette per theme
   (`ui/Theme.kt`).
+- **Screen swipes** (`ui/Swipe.kt`): a mostly horizontal drag of 64 dp, or a
+  24 dp+ flick, anywhere on the screen, also when it starts on a button or
+  card; two-finger gestures are ignored.
 - **Statistics screen** (swipe left on the dashboard, swipe right to return, or Settings →
   Statistics): totals (km, kWh, consumption, trips) and a bar chart for the last
   7 days and 30 days (per day) and the last 52 weeks (per Monday-based
@@ -50,7 +53,7 @@ unchanged.
   (only while moving; parked, a pack current within +-3 A reads 0 - the LBC
   sensor shows about -2 A with no real current). Plates on top: trip distance
   with a reset button (same reset as the dashboard's trip row), trip average
-  consumption, remaining kWh and range at the trip's consumption (lifetime
+  consumption, remaining kWh (two decimals on a landscape tablet) and range at the trip's consumption (lifetime
   average until the trip has 1 km). Back button at the right of the header. Each
   card shows its energy this trip (motor: traction and regen separately):
   component power integrated per poll sample (gaps > 30 s skipped), reset
@@ -74,7 +77,8 @@ unchanged.
   25th; no pause) - the header shows the measured update interval. The
   odometer `0x5C5` is read every cycle until the session distance is
   anchored (a session started on this screen), then every 5th cycle;
-  cells and other slow values pause until it closes. Distance keeps
+  cell voltages `2102` (trip log cell min V / max spread) until known,
+  then every 10th cycle; other slow values pause until it closes. Distance keeps
   integrating speed and SOC stays fresh, so economy is unaffected.
 - **Update check**: at app launch, then every 6 h while it runs (and when
   it comes back to the foreground with 6 h passed) the app reads this repo's git tags (public GitHub API, no

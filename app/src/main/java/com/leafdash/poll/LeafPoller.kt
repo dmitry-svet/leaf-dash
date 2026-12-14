@@ -258,9 +258,9 @@ class LeafPoller(
      * Load screen cycle: pack A/V (LBC 2101), speed and the VCM power DIDs
      * only, no sleep - about a second per sample instead of ~5. A/C / heater
      * estimates, 12V, battery temps (2104), ambient and gids every 5th cycle, tires
-     * every 25th; odometer until anchored, then every 5th. Distance keeps
-     * integrating speed and 2101 still carries SOC; cells wait until the
-     * screen closes.
+     * every 25th; odometer until anchored, then every 5th; cells (2102) until
+     * known, then every 10th. Distance keeps integrating speed and 2101 still
+     * carries SOC.
      */
     private fun fastLoadCycle(captured: MutableMap<String, String>, status: MutableList<String>) {
         val text = elm.queryRaw("2101")
@@ -270,6 +270,13 @@ class LeafPoller(
         if (cycle % 5 == 0 && running) {
             val t = elm.queryRaw("2104")
             captured["2104"] = t
+            leaf = GroupDecoder.apply(leaf, IsoTp.reassemble(t))
+        }
+        // cell voltages: the trip log's cell min V / max spread (a session
+        // started on this screen had none)
+        if (fastCellsDue(cycle, leaf.cellMinV != null) && running) {
+            val t = elm.queryRaw("2102")
+            captured["2102"] = t
             leaf = GroupDecoder.apply(leaf, IsoTp.reassemble(t))
         }
         if (!running) return
@@ -549,6 +556,9 @@ internal fun odoTileKm(meterKm: Int?, meterAtOdoKm: Double?, odoKm: Double?): Do
     val moved = if (meterAtOdoKm != null && odoKm != null) odoKm - meterAtOdoKm else 0.0
     return meterKm + if (moved in 0.0..500.0) moved else 0.0
 }
+
+/** Load screen fast mode reads cell voltages (2102) until known, then every 10th cycle. */
+internal fun fastCellsDue(cycle: Int, haveCells: Boolean): Boolean = !haveCells || cycle % 10 == 0
 
 /** Max km a car can move in a link gap of [gapMs] (130 km/h + a 1 km odometer tick). */
 fun bridgeMaxKm(gapMs: Long): Double = gapMs / 3_600_000.0 * 130.0 + 1.0

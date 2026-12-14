@@ -21,6 +21,12 @@ class LeafPollerTest {
         assertTrue(p.fastOdoDue(5))
     }
 
+    @Test fun fastModeReadsCellsUntilKnownThenEveryTenthCycle() {
+        assertTrue(fastCellsDue(cycle = 7, haveCells = false))   // session started on the load screen
+        assertFalse(fastCellsDue(cycle = 7, haveCells = true))
+        assertTrue(fastCellsDue(cycle = 10, haveCells = true))
+    }
+
     @Test fun odoTileFollowsBroadcastOdometerAfterTheMeterRead() {
         // load screen fast mode does not read the meter ECU: the tile showed
         // the last meter km frozen while the 0x5C5 odometer moved on
