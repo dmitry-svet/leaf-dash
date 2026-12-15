@@ -193,7 +193,10 @@ class MainActivity : ComponentActivity() {
                 onDispose { vm.setFastLoad(false) }
             }
             val bars by vm.loadBars.collectAsState()
-            com.leafdash.ui.LoadScreen(state = state, bars = bars, onBars = vm::setLoadBars, onResetTrip = vm::resetTrip, updateVersion = vm.update.collectAsState().value.newer, onBack = { showLoad = false })
+            val newer = vm.update.collectAsState().value.newer
+            com.leafdash.ui.TabletScaled {
+                com.leafdash.ui.LoadScreen(state = state, bars = bars, onBars = vm::setLoadBars, onResetTrip = vm::resetTrip, updateVersion = newer, onBack = { showLoad = false })
+            }
             return
         }
 

@@ -53,7 +53,7 @@ unchanged.
   (only while moving; parked, a pack current within +-3 A reads 0 - the LBC
   sensor shows about -2 A with no real current). Plates on top: trip distance
   with a reset button (same reset as the dashboard's trip row), trip average
-  consumption, remaining kWh (two decimals on a landscape tablet) and range at the trip's consumption (lifetime
+  consumption, remaining kWh (two decimals in landscape; a landscape phone gets the tablet layout scaled to fit) and range at the trip's consumption (lifetime
   average until the trip has 1 km). Back button at the right of the header. Each
   card shows its energy this trip (motor: traction and regen separately):
   component power integrated per poll sample (gaps > 30 s skipped), reset

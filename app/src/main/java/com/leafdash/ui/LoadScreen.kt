@@ -80,7 +80,8 @@ fun LoadScreen(state: DashState, bars: Boolean, onBars: (Boolean) -> Unit, onRes
         lastMs = now
     }
 
-    val tab = tabletLandscape()
+    // landscape phone: the tablet layout, scaled to fit by the caller (TabletScaled)
+    val tab = tabletLandscape() || phoneLandscape()
     Column(
         Modifier
             .fillMaxSize()
